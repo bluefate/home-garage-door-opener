@@ -1,25 +1,75 @@
 #include <ESP8266WiFi.h>
 #include "secrets.h"  // copy secrets.example.h to secrets.h and fill it in
- 
+#include <WiFiClient.h>
+#include <ESP8266WebServer.h>
+#include <ESP8266mDNS.h>
 
 // Digital output connected to a relay that activates the door
-const uint8_t doorControlPin = 2; // GPIO2 of ESP8266
+const uint8_t doorControlPin = 13; // GPIO2 of ESP8266
 //int ledPin = 2; // GPIO2 of ESP8266
+boolean lightOn = false;
+
+const char ssid[]     = WIFI_SSID;
+const char password[] = WIFI_PASSWORD;
+//WiFiServer server(80);//Service Port
+ESP8266WebServer server(8043);
+
+void updateRelayPin() {
+  int pinValue = lightOn ? 1 : 0;
+  digitalWrite(doorControlPin, pinValue);
+}
+
+void configureLightOn(boolean turnOn) {
+  lightOn = turnOn;
+  updateRelayPin();  
+}
+
+void handleLightOn() {
+  configureLightOn(true);
+  server.send(200, "application/json", "{\"lightOn\":true}");
+  delay(1000); 
+  configureLightOn(false);
+  //server.send(200, "application/json", "{\"lightOn\":false}");
+  digitalWrite(LED_BUILTIN, HIGH); ////////////////////
+}
+
+void handleLightOff() {
+  configureLightOn(false);
+  server.send(200, "application/json", "{\"lightOn\":false}");
+  digitalWrite(LED_BUILTIN, LOW); /////////////////////////
+}
 
 
-char ssid[] = WIFI_SSID;
-char password[] = WIFI_PASSWORD;
-WiFiServer server(80);//Service Port
+void handleLightStatus() {
+  String resp = String(String("{\"lightOn\":") + String(lightOn ? "true" : "false") + String("}"));
+  server.send(200, "application/json", resp);
+}
 
-byte mac[] = { 0xDE, 0xAD, 0xBE, 0xEF, 0xFE, 0xDE };
 
+
+void handleNotFound() {
+  String message = "File Not Found\n\n";
+  message += "URI: ";
+  message += server.uri();
+  message += "\nMethod: ";
+  message += (server.method() == HTTP_GET) ? "GET" : "POST";
+  message += "\nArguments: ";
+  message += server.args();
+  message += "\n";
+  for (uint8_t i = 0; i < server.args(); i++){
+    message += " " + server.argName(i) + ": " + server.arg(i) + "\n";
+  }
+  server.send(404, "text/plain", message);
+}
 
 
 
  
 void setup() {
   pinMode(doorControlPin, OUTPUT);
-  //digitalWrite(doorControlPin, LOW);
+  digitalWrite(doorControlPin, LOW);
+
+  pinMode(LED_BUILTIN, OUTPUT); ////////////////////
 
   Serial.begin(115200);
   delay(10);
@@ -30,8 +80,21 @@ void setup() {
   Serial.print("Connecting to ");
   Serial.println(ssid);
 
+   // check for the presence of the shield:
+  if (WiFi.status() == WL_NO_SHIELD) {
+    Serial.println("WiFi shield not present"); 
+    while(true);  // don't continue
+  } 
+
+  
+  
+
+  
   WiFi.hostname("Garage2");
+
+  WiFi.softAP(AP_SSID, AP_PASSWORD);
   WiFi.begin(ssid, password);
+  WiFi.mode(WIFI_STA);
 
    
   while (WiFi.status() != WL_CONNECTED) {
@@ -52,66 +115,30 @@ void setup() {
   server.begin();
   Serial.println("Server started");
 
-
-}
-
-
-
- 
-void loop() {
-  // Check if a client has connected
-  WiFiClient client = server.available();
-  if (!client) {
-    return;
+  if (MDNS.begin("esp8266")) {
+    Serial.println("MDNS responder started");
   }
-   
-  // Wait until the client sends some data
-  Serial.println("new client");
-  while(!client.available()){
-    delay(1);
-  }
-   
-  // Read the first line of the request
-  String request = client.readStringUntil('\r');
-  Serial.println(request);
-  client.flush();
-   
-  // Match the request
- 
-  int value = LOW;
 
-if (request.indexOf("/LED=ON") != -1) {
-  digitalWrite(doorControlPin, HIGH);
-  value = HIGH;
-}
-else {
-    digitalWrite(doorControlPin, LOW);
-    value = HIGH;
-}
+  // print the received signal strength:
+  long rssi = WiFi.RSSI();
+  Serial.print("signal strength (RSSI):");
+  Serial.println(rssi);
 
- 
   
-   
-  // Return the response
-  client.println("HTTP/1.1 200 OK");
-  client.println("Content-Type: text/html");
-  client.println(""); //  do not forget this one
-  client.println("<!DOCTYPE HTML>");
-  client.println("<html>");
-   
-  client.print("Led pin is now: ");
-   
-  if(value == HIGH) {
-    client.print("On");  
-  } else {
-    client.print("Off");
-  }
-  client.println("<br><br>");
-  client.println("Click <a href=\"/LED=ON\">here</a> turn the LED on pin 2 ON<br>");
-  client.println("Click <a href=\"/LED=OFF\">here</a> turn the LED on pin 2 OFF<br>");
-  client.println("</html>");
- 
-  delay(1);
-  Serial.println("Client disconnected");
-  Serial.println("");
+  server.on("/light/status", handleLightStatus);
+  server.on("/light/on", handleLightOn);
+  server.on("/light/off", handleLightOff);
+  
+  server.onNotFound(handleNotFound);
+
+  server.begin();
+  Serial.println("HTTP server started");
+}
+
+
+
+
+
+void loop() {
+  server.handleClient();
 }
