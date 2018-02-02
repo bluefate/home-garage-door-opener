@@ -30,7 +30,8 @@ void handleLightOn() {
   delay(1000); 
   configureLightOn(false);
   //server.send(200, "application/json", "{\"lightOn\":false}");
-  digitalWrite(LED_BUILTIN, HIGH); ////////////////////
+ // digitalWrite(LED_BUILTIN, HIGH); ////////////////////
+
 }
 
 void handleLightOff() {
@@ -69,7 +70,7 @@ void setup() {
   pinMode(doorControlPin, OUTPUT);
   digitalWrite(doorControlPin, LOW);
 
-  pinMode(LED_BUILTIN, OUTPUT); ////////////////////
+ // pinMode(LED_BUILTIN, OUTPUT); ////////////////////
 
   Serial.begin(115200);
   delay(10);
