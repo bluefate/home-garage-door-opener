@@ -4,6 +4,8 @@
 #include <ESP8266WebServer.h>
 #include <ESP8266mDNS.h>
 
+//#define doorControlPin 13
+
 // Digital output connected to a relay that activates the door
 const uint8_t doorControlPin = 13; // GPIO2 of ESP8266
 //int ledPin = 2; // GPIO2 of ESP8266
@@ -15,8 +17,10 @@ const char password[] = WIFI_PASSWORD;
 ESP8266WebServer server(8043);
 
 void updateRelayPin() {
-  int pinValue = lightOn ? 1 : 0;
-  digitalWrite(doorControlPin, pinValue);
+  int pinDoorValue = lightOn ? 1 : 0;
+  digitalWrite(doorControlPin, pinDoorValue);
+ int pinLedValue = lightOn ? HIGH : LOW;
+  digitalWrite(LED_BUILTIN, pinLedValue);
 }
 
 void configureLightOn(boolean turnOn) {
@@ -37,7 +41,6 @@ void handleLightOn() {
 void handleLightOff() {
   configureLightOn(false);
   server.send(200, "application/json", "{\"lightOn\":false}");
-  digitalWrite(LED_BUILTIN, LOW); /////////////////////////
 }
 
 
@@ -70,7 +73,7 @@ void setup() {
   pinMode(doorControlPin, OUTPUT);
   digitalWrite(doorControlPin, LOW);
 
- // pinMode(LED_BUILTIN, OUTPUT); ////////////////////
+  pinMode(LED_BUILTIN, OUTPUT); ////////////////////
 
   Serial.begin(115200);
   delay(10);
@@ -91,7 +94,7 @@ void setup() {
   
 
   
-  WiFi.hostname("Garage2");
+  WiFi.hostname("Garage3");
 
   WiFi.softAP(AP_SSID, AP_PASSWORD);
   WiFi.begin(ssid, password);
