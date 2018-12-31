@@ -4,21 +4,26 @@
 #include <ESP8266WebServer.h>
 #include <ESP8266mDNS.h>
 
-//#define doorControlPin 13
+//#define ControlPinDoor 13
 
 // Digital output connected to a relay that activates the door
-const uint8_t doorControlPin = 13; // GPIO2 of ESP8266
+const int ControlPinDoor = 13; // GPIO2 of ESP8266
+const int ControlPinButton = 15; 
+
 //int ledPin = 2; // GPIO2 of ESP8266
 boolean lightOn = false;
 
+//const char ssid[]     = "your-other-wifi-name";
+//const char password[] = "your-other-wifi-password";
 const char ssid[]     = WIFI_SSID;
 const char password[] = WIFI_PASSWORD;
+
 //WiFiServer server(80);//Service Port
 ESP8266WebServer server(8043);
 
 void updateRelayPin() {
   int pinDoorValue = lightOn ? 1 : 0;
-  digitalWrite(doorControlPin, pinDoorValue);
+  digitalWrite(ControlPinDoor, pinDoorValue);
  int pinLedValue = lightOn ? HIGH : LOW;
   digitalWrite(LED_BUILTIN, pinLedValue);
 }
@@ -28,50 +33,87 @@ void configureLightOn(boolean turnOn) {
   updateRelayPin();  
 }
 
-void handleLightOn() {
-  configureLightOn(true);
-  server.send(200, "application/json", "{\"lightOn\":true}");
-  delay(1000); 
-  configureLightOn(false);
-  //server.send(200, "application/json", "{\"lightOn\":false}");
- // digitalWrite(LED_BUILTIN, HIGH); ////////////////////
+boolean working = false;
 
+void handleLightOn() {
+  if (working == false)
+  {
+    working = true;
+    configureLightOn(true);
+    delay(1000); 
+    configureLightOn(false);
+    server.send(200, "application/json", "{\"lightOn\":true}");
+    Serial.println("Light On");
+
+    delay(1000); 
+    working = false;
+  }
+  else
+  {
+    Serial.println("Already Running...");
+  }
 }
 
 void handleLightOff() {
   configureLightOn(false);
   server.send(200, "application/json", "{\"lightOn\":false}");
+  Serial.println("Light Off");
 }
 
 
 void handleLightStatus() {
   String resp = String(String("{\"lightOn\":") + String(lightOn ? "true" : "false") + String("}"));
   server.send(200, "application/json", resp);
+  Serial.println(resp);
 }
 
 
 
 void handleNotFound() {
-  String message = "File Not Found\n\n";
+  String message = "Not Found\n\n";
   message += "URI: ";
   message += server.uri();
   message += "\nMethod: ";
   message += (server.method() == HTTP_GET) ? "GET" : "POST";
-  message += "\nArguments: ";
-  message += server.args();
-  message += "\n";
-  for (uint8_t i = 0; i < server.args(); i++){
-    message += " " + server.argName(i) + ": " + server.arg(i) + "\n";
-  }
+//  message += "\nArguments: ";
+//  message += server.args();
+//  message += "\n";
+//  for (uint8_t i = 0; i < server.args(); i++){
+//    message += " " + server.argName(i) + ": " + server.arg(i) + "\n";
+// }
   server.send(404, "text/plain", message);
 }
 
 
-
+void WIFI_Connect()
+{
+  if (WiFi.status() != WL_CONNECTED) { 
+    WiFi.disconnect();
+    Serial.println("--- reconnecting ----");
+    WiFi.hostname("Garage3");
+    WiFi.softAP(AP_SSID, AP_PASSWORD);
+    WiFi.begin(ssid, password);
+    WiFi.mode(WIFI_STA);
+    for (int i = 0; i < 25; i++)
+    {
+      if ( WiFi.status() != WL_CONNECTED ) {
+        delay(500);
+        Serial.print(".");
+        }
+    }
+    Serial.println("");
+  }
+}
  
 void setup() {
-  pinMode(doorControlPin, OUTPUT);
-  digitalWrite(doorControlPin, LOW);
+  // form feed (clear screen)
+  Serial.write(12);
+  
+  pinMode(ControlPinDoor, OUTPUT);
+  digitalWrite(ControlPinDoor, LOW);
+
+  pinMode(ControlPinButton, INPUT);
+  digitalWrite(ControlPinButton, LOW);
 
   pinMode(LED_BUILTIN, OUTPUT); ////////////////////
 
@@ -91,20 +133,17 @@ void setup() {
   } 
 
   
-  
-
-  
+  // *********************************************   
+  Serial.println("--- Connecting ----"); 
   WiFi.hostname("Garage3");
-
   WiFi.softAP(AP_SSID, AP_PASSWORD);
   WiFi.begin(ssid, password);
   WiFi.mode(WIFI_STA);
-
-   
   while (WiFi.status() != WL_CONNECTED) {
       delay(500);
       Serial.print(".");
     }
+  // *********************************************
     
   Serial.println("");
   Serial.println("WiFi connected");
@@ -145,4 +184,15 @@ void setup() {
 
 void loop() {
   server.handleClient();
+
+  if (digitalRead(ControlPinButton) == HIGH )  {
+    Serial.println("Light Button Preset");
+    handleLightOn();
+  }
+
+  WIFI_Connect();
+
+
+  
+  
 }
