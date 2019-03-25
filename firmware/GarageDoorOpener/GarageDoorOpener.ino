@@ -11,48 +11,61 @@ const uint8_t doorControlPin = 13; // GPIO2 of ESP8266
 //int ledPin = 2; // GPIO2 of ESP8266
 boolean lightOn = false;
 
-const char ssid[]     = WIFI_SSID;
+const char ssid[] = WIFI_SSID;
 const char password[] = WIFI_PASSWORD;
-//WiFiServer server(80);//Service Port
+//const char ssid[] = "your-other-wifi-name";
+//const char password[] = "your-other-wifi-password";
 ESP8266WebServer server(8043);
 
 void updateRelayPin() {
   int pinDoorValue = lightOn ? 1 : 0;
   digitalWrite(doorControlPin, pinDoorValue);
- int pinLedValue = lightOn ? HIGH : LOW;
+  int pinLedValue = lightOn ? HIGH : LOW;
   digitalWrite(LED_BUILTIN, pinLedValue);
 }
 
+
+
+
+
+
+
 void configureLightOn(boolean turnOn) {
   lightOn = turnOn;
-  updateRelayPin();  
+  updateRelayPin();
 }
 
 void handleLightOn() {
+  Serial.println("Light On");
   configureLightOn(true);
   server.send(200, "application/json", "{\"lightOn\":true}");
-  delay(1000); 
+  delay(2000);
+  Serial.println("Light Off");
   configureLightOn(false);
-  //server.send(200, "application/json", "{\"lightOn\":false}");
- // digitalWrite(LED_BUILTIN, HIGH); ////////////////////
-
 }
 
 void handleLightOff() {
+  Serial.println("Light Off");
   configureLightOn(false);
   server.send(200, "application/json", "{\"lightOn\":false}");
+  delay(5000);
 }
 
+void handleReset() {
+  Serial.println("Resseting ESP");
+  server.send(200, "application/json", "{\"lightOn\":Reset}");
+  ESP.restart();
+}
 
 void handleLightStatus() {
+  Serial.print("Status: ");
   String resp = String(String("{\"lightOn\":") + String(lightOn ? "true" : "false") + String("}"));
+  Serial.println(resp);
   server.send(200, "application/json", resp);
 }
 
-
-
 void handleNotFound() {
-  String message = "File Not Found\n\n";
+  String message = "Command Not Found\n\n";
   message += "URI: ";
   message += server.uri();
   message += "\nMethod: ";
@@ -60,7 +73,7 @@ void handleNotFound() {
   message += "\nArguments: ";
   message += server.args();
   message += "\n";
-  for (uint8_t i = 0; i < server.args(); i++){
+  for (uint8_t i = 0; i < server.args(); i++) {
     message += " " + server.argName(i) + ": " + server.arg(i) + "\n";
   }
   server.send(404, "text/plain", message);
@@ -68,7 +81,10 @@ void handleNotFound() {
 
 
 
- 
+
+
+
+
 void setup() {
   pinMode(doorControlPin, OUTPUT);
   digitalWrite(doorControlPin, LOW);
@@ -77,44 +93,46 @@ void setup() {
 
   Serial.begin(115200);
   delay(10);
-  
+
   // Connect to WiFi network
   Serial.println();
   Serial.println();
   Serial.print("Connecting to ");
   Serial.println(ssid);
 
-   // check for the presence of the shield:
+  // check for the presence of the shield:
   if (WiFi.status() == WL_NO_SHIELD) {
-    Serial.println("WiFi shield not present"); 
-    while(true);  // don't continue
-  } 
+    Serial.println("WiFi shield not present");
+    while (true);  // don't continue
+  }
 
-  
-  
-
-  
+  //////////////////////////////////////////////////
   WiFi.hostname("Garage3");
+  Serial.println("Name: Garage3");
 
-  WiFi.softAP(AP_SSID, AP_PASSWORD);
+  //WiFi.softAP(AP_SSID, AP_PASSWORD);
   WiFi.begin(ssid, password);
   WiFi.mode(WIFI_STA);
 
-   
+  int errorCounter = 1;
   while (WiFi.status() != WL_CONNECTED) {
-      delay(500);
-      Serial.print(".");
-    }
-    
+    delay(2000);
+    Serial.print(".");
+    errorCounter ++;
+    if (errorCounter > 15)
+      handleReset();
+  }
+
   Serial.println("");
   Serial.println("WiFi connected");
+  //////////////////////////////////////////////////
 
 
   Serial.print("IP address: ");
   Serial.println(WiFi.localIP());
   //Serial.println(WiFi.macAddress());
 
-   
+
   // Start the server
   server.begin();
   Serial.println("Server started");
@@ -128,13 +146,12 @@ void setup() {
   Serial.print("signal strength (RSSI):");
   Serial.println(rssi);
 
-  
+
+  server.on("/light/reset", handleReset);
   server.on("/light/status", handleLightStatus);
   server.on("/light/on", handleLightOn);
   server.on("/light/off", handleLightOff);
-  
   server.onNotFound(handleNotFound);
-
   server.begin();
   Serial.println("HTTP server started");
 }
@@ -145,4 +162,29 @@ void setup() {
 
 void loop() {
   server.handleClient();
+  if (WiFi.status() != WL_CONNECTED)
+  {
+    Serial.println("Signal Lost");
+    delay(5000);
+    //////////////////////////////////////////////////
+    WiFi.hostname("Garage3");
+    Serial.println("Name: Garage3");
+
+    //WiFi.softAP(AP_SSID, AP_PASSWORD);
+    WiFi.begin(ssid, password);
+    WiFi.mode(WIFI_STA);
+
+    int errorCounter = 1;
+    while (WiFi.status() != WL_CONNECTED) {
+      delay(2000);
+      Serial.print(".");
+      errorCounter ++;
+      if (errorCounter > 15)
+        handleReset();
+    }
+
+    Serial.println("");
+    Serial.println("WiFi connected");
+    //////////////////////////////////////////////////
+  }
 }
