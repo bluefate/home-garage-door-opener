@@ -233,13 +233,13 @@ void loop() {
 
     if (systemReady) {
         // Blink green LED every 10 seconds
-        if (millis() - lastBlink >= 5000) {
+        if (millis() - lastBlink >= 10000) {
             lastBlink = millis();
             blinkState = !blinkState;
-            //digitalWrite(PIN_GREEN_LED, blinkState ? HIGH : LOW);
-            digitalWrite(PIN_GREEN_LED, HIGH);
-            delay(500);
-            digitalWrite(PIN_GREEN_LED, LOW);
+            digitalWrite(PIN_GREEN_LED, blinkState ? HIGH : LOW);
+            //digitalWrite(PIN_GREEN_LED, HIGH);
+            //delay(500);
+            //digitalWrite(PIN_GREEN_LED, LOW);
         }
     }
 
