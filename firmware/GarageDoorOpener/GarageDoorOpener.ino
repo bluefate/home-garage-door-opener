@@ -4,16 +4,18 @@
 #include <homekit/homekit.h>
 #include <homekit/characteristics.h>
 
-// --------------------
-// Wi-Fi credentials
-// --------------------
+// ------------
+// Wi-Fi Info
+// ------------
 #define WIFI_SSID       "your-wifi-name"
 #define WIFI_PASSWORD   "your-wifi-password"
 
-// Adjust your desired HomeKit password
-char homekit_password[] = "101-01-101";
+// HomeKit pairing code, e.g. 101-01-101
+char accessory_password[] = "101-01-101";
 
-// ESP8266 pin definitions
+// --------------
+// Pin Definitions
+// --------------
 #define PIN_GREEN_LED D1
 #define PIN_RED_LED   D2
 #define PIN_RELAY     D6
@@ -22,93 +24,154 @@ char homekit_password[] = "101-01-101";
 void on_switch_on(homekit_characteristic_t* ch, homekit_value_t value, void* context);
 void identifyAccessory(homekit_characteristic_t* ch, homekit_value_t value, void* context);
 
-// ----------------------------
-// HomeKit Characteristic Setup
-// ----------------------------
-homekit_characteristic_t switch_on = HOMEKIT_CHARACTERISTIC_(
-    ON, false,
-    .callback=HOMEKIT_CHARACTERISTIC_CALLBACK(on_switch_on)
-);
+// ------------------------------------------
+// Manually define the Switch Characteristic
+// ------------------------------------------
+homekit_characteristic_change_callback_t on_switch_callback = { .function = on_switch_on };
 
-// Accessory info characteristics (define them separately, then reference them)
-homekit_characteristic_t nameChar =
-    HOMEKIT_CHARACTERISTIC_(NAME, "Garage Door");
-homekit_characteristic_t manufacturerChar =
-    HOMEKIT_CHARACTERISTIC_(MANUFACTURER, "DIY");
-homekit_characteristic_t serialNumberChar =
-    HOMEKIT_CHARACTERISTIC_(SERIAL_NUMBER, "001");
-homekit_characteristic_t modelChar =
-    HOMEKIT_CHARACTERISTIC_(MODEL, "NodeMCU");
-homekit_characteristic_t firmwareChar =
-    HOMEKIT_CHARACTERISTIC_(FIRMWARE_REVISION, "0.1");
-homekit_characteristic_t identifyChar =
-    HOMEKIT_CHARACTERISTIC_(IDENTIFY, identifyAccessory);
+homekit_characteristic_t switch_on = {
+    .type = HOMEKIT_CHARACTERISTIC_ON,
+    .description = (char*)"GarageDoorSwitch",  // optional
+    .format = homekit_format_bool,
+    .permissions = homekit_permissions_paired_read
+                 | homekit_permissions_paired_write
+                 | homekit_permissions_notify,
+    .value = HOMEKIT_BOOL(false),
+    .callback = &on_switch_callback
+};
 
-// -------------------------
-// HomeKit Accessory & Server
-// -------------------------
+// -------------------------------------------
+// Accessory Information Service Characteristics
+// -------------------------------------------
+homekit_characteristic_t nameChar = {
+    .type = HOMEKIT_CHARACTERISTIC_NAME,
+    .description = (char*)"Name",
+    .format = homekit_format_string,
+    .permissions = homekit_permissions_paired_read,
+    .value = HOMEKIT_STRING((char*)"Garage Door")
+};
+
+homekit_characteristic_t manufacturerChar = {
+    .type = HOMEKIT_CHARACTERISTIC_MANUFACTURER,
+    .description = (char*)"Manufacturer",
+    .format = homekit_format_string,
+    .permissions = homekit_permissions_paired_read,
+    .value = HOMEKIT_STRING((char*)"DIY")
+};
+
+homekit_characteristic_t serialNumberChar = {
+    .type = HOMEKIT_CHARACTERISTIC_SERIAL_NUMBER,
+    .description = (char*)"SerialNumber",
+    .format = homekit_format_string,
+    .permissions = homekit_permissions_paired_read,
+    .value = HOMEKIT_STRING((char*)"001")
+};
+
+homekit_characteristic_t modelChar = {
+    .type = HOMEKIT_CHARACTERISTIC_MODEL,
+    .description = (char*)"Model",
+    .format = homekit_format_string,
+    .permissions = homekit_permissions_paired_read,
+    .value = HOMEKIT_STRING((char*)"NodeMCU")
+};
+
+homekit_characteristic_t firmwareChar = {
+    .type = HOMEKIT_CHARACTERISTIC_FIRMWARE_REVISION,
+    .description = (char*)"Firmware",
+    .format = homekit_format_string,
+    .permissions = homekit_permissions_paired_read,
+    .value = HOMEKIT_STRING((char*)"0.1")
+};
+
+homekit_characteristic_change_callback_t identify_callback = { .function = identifyAccessory };
+
+homekit_characteristic_t identifyChar = {
+    .type = HOMEKIT_CHARACTERISTIC_IDENTIFY,
+    .description = (char*)"Identify",
+    .format = homekit_format_bool,
+    .permissions = homekit_permissions_paired_write,
+    .value = HOMEKIT_BOOL(false),
+    .callback = &identify_callback
+};
+
+// -------------------------------------------
+// Define the Services
+// -------------------------------------------
+homekit_service_t accessoryInfoService = {
+    .type = HOMEKIT_SERVICE_ACCESSORY_INFORMATION,
+    .primary = false,
+    .characteristics = (homekit_characteristic_t*[]){
+        &nameChar,
+        &manufacturerChar,
+        &serialNumberChar,
+        &modelChar,
+        &firmwareChar,
+        &identifyChar,
+        NULL
+    }
+};
+
+homekit_service_t switchService = {
+    .type = HOMEKIT_SERVICE_SWITCH,
+    .primary = true,
+    .characteristics = (homekit_characteristic_t*[]){
+        &switch_on,
+        NULL
+    }
+};
+
+// -------------------------------------------
+// Combine Services into an Accessory
+// -------------------------------------------
+homekit_accessory_t accessory = {
+    .id = 1,
+    .category = homekit_accessory_category_switch, 
+    .services = (homekit_service_t*[]){
+        &accessoryInfoService,
+        &switchService,
+        NULL
+    }
+};
+
+// -------------------------------------------
+// The Accessory List
+// -------------------------------------------
 homekit_accessory_t* accessories[] = {
-    HOMEKIT_ACCESSORY(
-        .id = 1,
-        .category = homekit_accessory_category_switch, // We'll treat it as a "Switch"
-        .services = (homekit_service_t*[]){
-            // Accessory Information Service
-            HOMEKIT_SERVICE(
-                ACCESSORY_INFORMATION,
-                .characteristics = (homekit_characteristic_t*[]){
-                    &nameChar,
-                    &manufacturerChar,
-                    &serialNumberChar,
-                    &modelChar,
-                    &firmwareChar,
-                    &identifyChar,
-                    NULL
-                }
-            ),
-            // Actual "Switch" Service
-            HOMEKIT_SERVICE(
-                SWITCH,
-                .primary = true,
-                .characteristics = (homekit_characteristic_t*[]){
-                    &switch_on,
-                    NULL
-                }
-            ),
-            NULL
-        }
-    ),
+    &accessory,
     NULL
 };
 
+// -------------------------------------------
+// HomeKit Server Config
+// -------------------------------------------
 homekit_server_config_t config = {
     .accessories = accessories,
-    .password = homekit_password
+    .password = accessory_password
 };
 
-// ---------------------------
+// -------------------------------------------
 // Callback Implementations
-// ---------------------------
+// -------------------------------------------
 void on_switch_on(homekit_characteristic_t* ch, homekit_value_t value, void* context) {
     bool is_on = value.bool_value;
     Serial.print("[HomeKit] Switch set to: ");
-    Serial.println(is_on);
+    Serial.println(is_on ? "ON" : "OFF");
 
     if (is_on) {
-        // Turn relay ON
+        // Turn on relay
         digitalWrite(PIN_RELAY, HIGH);
-
-        // Optional LED feedback
+        // Green LED on, Red off
         digitalWrite(PIN_GREEN_LED, HIGH);
         digitalWrite(PIN_RED_LED, LOW);
 
-        delay(2000); // 2 seconds
+        delay(2000);
 
-        // Turn relay OFF
+        // Turn relay off, revert LEDs
         digitalWrite(PIN_RELAY, LOW);
         digitalWrite(PIN_GREEN_LED, LOW);
         digitalWrite(PIN_RED_LED, LOW);
 
-        // Reset switch to off in Home app (since it's momentary)
+        // Reset switch to off in Home app
         switch_on.value.bool_value = false;
         homekit_characteristic_notify(&switch_on, switch_on.value);
     }
@@ -116,7 +179,6 @@ void on_switch_on(homekit_characteristic_t* ch, homekit_value_t value, void* con
 
 void identifyAccessory(homekit_characteristic_t* ch, homekit_value_t value, void* context) {
     Serial.println("[HomeKit] Identify requested");
-    // Simple blink on red LED
     for (int i = 0; i < 3; i++) {
         digitalWrite(PIN_RED_LED, HIGH);
         delay(300);
@@ -125,9 +187,9 @@ void identifyAccessory(homekit_characteristic_t* ch, homekit_value_t value, void
     }
 }
 
-// ----------------
+// -----------------
 // Standard Setup/Loop
-// ----------------
+// -----------------
 void setup() {
     Serial.begin(115200);
     Serial.println("\n[Setup] Starting...");
@@ -158,5 +220,5 @@ void setup() {
 
 void loop() {
     arduino_homekit_loop();
-    // Insert any other tasks here
+    // put other code here if needed
 }
