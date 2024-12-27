@@ -11,6 +11,11 @@
 // Pairing code: e.g. 101-01-101
 char accessory_password[] = "101-01-101";
 
+bool systemReady = false;
+bool blinkState = false;
+unsigned long lastBlink = 0;
+
+
 // ----- Pin Definitions -----
 #define PIN_GREEN_LED   D1
 #define PIN_RED_LED     D2
@@ -165,7 +170,8 @@ void on_switch_on(homekit_characteristic_t* ch, homekit_value_t value, void* con
         digitalWrite(PIN_GREEN_LED, HIGH);
         digitalWrite(PIN_RED_LED, LOW);
 
-        delay(2000);
+        // time for relay
+        delay(1100);
 
         // Relay OFF, all LEDs OFF
         digitalWrite(PIN_RELAY, LOW);
@@ -200,7 +206,7 @@ void setup() {
     pinMode(PIN_RED_LED,   OUTPUT);
     pinMode(PIN_RELAY,     OUTPUT);
 
-    digitalWrite(PIN_GREEN_LED, LOW);
+    digitalWrite(PIN_GREEN_LED, HIGH);
     digitalWrite(PIN_RED_LED,   LOW);
     digitalWrite(PIN_RELAY,     LOW);
 
@@ -218,9 +224,24 @@ void setup() {
     // Start HomeKit server
     arduino_homekit_setup(&config);
     Serial.println("[HomeKit] Server started.");
+    systemReady = true;
 }
 
 void loop() {
     arduino_homekit_loop();
     // Add any additional logic if needed
+
+    if (systemReady) {
+        // Blink green LED every 10 seconds
+        if (millis() - lastBlink >= 5000) {
+            lastBlink = millis();
+            blinkState = !blinkState;
+            //digitalWrite(PIN_GREEN_LED, blinkState ? HIGH : LOW);
+            digitalWrite(PIN_GREEN_LED, HIGH);
+            delay(500);
+            digitalWrite(PIN_GREEN_LED, LOW);
+        }
+    }
+
+    
 }
