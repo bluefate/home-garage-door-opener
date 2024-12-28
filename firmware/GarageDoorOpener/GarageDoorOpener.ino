@@ -23,6 +23,7 @@ unsigned long lastBlink = 0;
 // ----- Pin Definitions -----
 #define PIN_GREEN_LED   D1
 #define PIN_RED_LED     D2
+#define PIN_SENSOR      D3
 #define PIN_RELAY       D6
 
 // Forward declarations
@@ -206,8 +207,10 @@ void setup() {
     Serial.begin(115200);
     Serial.println("\n[Setup] Starting...");
 
+    pinMode(LED_BUILTIN, OUTPUT);
     pinMode(PIN_GREEN_LED, OUTPUT);
     pinMode(PIN_RED_LED,   OUTPUT);
+    pinMode(PIN_SENSOR,    INPUT);
     pinMode(PIN_RELAY,     OUTPUT);
 
     digitalWrite(PIN_GREEN_LED, HIGH);
@@ -257,11 +260,25 @@ void loop() {
     arduino_homekit_loop();
     ArduinoOTA.handle();
 
+    // Door sensor check
+    int sensorState = digitalRead(PIN_SENSOR);
+    if (sensorState == HIGH) {
+        Serial.println("Door is CLOSED");
+        digitalWrite(LED_BUILTIN, LOW);
+        delay(500);
+    } else {
+        Serial.println("Door is OPEN");
+        digitalWrite(LED_BUILTIN, HIGH);
+        delay(500);
+    }
+
+
+    
     // Add any additional logic if needed
 
     if (systemReady) {
         // Blink green LED every 10 seconds
-        if (millis() - lastBlink >= 5000) {
+        if (millis() - lastBlink >= 2500) {
             lastBlink = millis();
             blinkState = !blinkState;
             digitalWrite(PIN_GREEN_LED, blinkState ? HIGH : LOW);
