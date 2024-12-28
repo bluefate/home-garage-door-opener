@@ -7,23 +7,22 @@
 #include <WiFiUdp.h>
 #include <ArduinoOTA.h>
 
-
 // ----- Wi-Fi Info -----
 #define WIFI_SSID       "your-wifi-name"
 #define WIFI_PASSWORD   "your-wifi-password"
 
-// Pairing code: e.g. 101-01-101
+// HomeKit pairing code, e.g. 101-01-101
 char accessory_password[] = "101-01-101";
 
+// System flags and timing
 bool systemReady = false;
 bool blinkState = false;
 unsigned long lastBlink = 0;
 
-
 // ----- Pin Definitions -----
 #define PIN_GREEN_LED   D1
 #define PIN_RED_LED     D2
-#define PIN_SENSOR      D3
+#define PIN_SENSOR      D3   // Magnetic door sensor
 #define PIN_RELAY       D6
 
 // Forward declarations
@@ -31,7 +30,7 @@ void on_switch_on(homekit_characteristic_t* ch, homekit_value_t value, void* con
 void identifyAccessory(homekit_characteristic_t* ch, homekit_value_t value, void* context);
 
 // ================================
-//       SWITCH CHARACTERISTIC
+// SWITCH CHARACTERISTIC
 // ================================
 homekit_characteristic_change_callback_t on_switch_callback = { 
   .function = on_switch_on 
@@ -51,7 +50,7 @@ homekit_characteristic_t switch_on = {
 };
 
 // ================================
-//   ACCESSORY INFO CHARACTERISTICS
+// ACCESSORY INFO CHARACTERISTICS
 // ================================
 homekit_characteristic_t nameChar = {
     .type = HOMEKIT_CHARACTERISTIC_NAME,
@@ -110,7 +109,34 @@ homekit_characteristic_t identifyChar = {
 };
 
 // ================================
-//      SERVICES DEFINITION
+// CONTACT SENSOR CHARACTERISTIC
+// ================================
+// Apple defines CONTACT_SENSOR_STATE as:
+//   0 = CONTACT_NOT_DETECTED (Door OPEN)
+//   1 = CONTACT_DETECTED     (Door CLOSED)
+homekit_characteristic_t doorSensorState = {
+    .type = HOMEKIT_CHARACTERISTIC_CONTACT_SENSOR_STATE, // 0x6A
+    .description = (char*)"Door Sensor",
+    .format = homekit_format_uint8,
+    .permissions = (homekit_permissions_t)(
+        homekit_permissions_paired_read |
+        homekit_permissions_notify
+    ),
+    .value = HOMEKIT_UINT8(0) // default to "open"
+};
+
+// SERVICE for the Contact Sensor
+homekit_service_t contactSensorService = {
+    .type = HOMEKIT_SERVICE_CONTACT_SENSOR,  // 0x80
+    .primary = false,
+    .characteristics = (homekit_characteristic_t*[]){
+        &doorSensorState,
+        NULL
+    }
+};
+
+// ================================
+// SERVICES DEFINITION
 // ================================
 homekit_service_t accessoryInfoService = {
     .type = HOMEKIT_SERVICE_ACCESSORY_INFORMATION,
@@ -136,7 +162,7 @@ homekit_service_t switchService = {
 };
 
 // ================================
-//    ACCESSORY + ACCESSORY LIST
+// ACCESSORY + ACCESSORY LIST
 // ================================
 homekit_accessory_t accessory = {
     .id = 1,
@@ -144,6 +170,7 @@ homekit_accessory_t accessory = {
     .services = (homekit_service_t*[]){
         &accessoryInfoService,
         &switchService,
+        &contactSensorService, // <-- Add the contact sensor service
         NULL
     }
 };
@@ -154,7 +181,7 @@ homekit_accessory_t* accessories[] = {
 };
 
 // ================================
-//   HOMEKIT SERVER CONFIG
+// HOMEKIT SERVER CONFIG
 // ================================
 homekit_server_config_t config = {
     .accessories = accessories,
@@ -162,7 +189,7 @@ homekit_server_config_t config = {
 };
 
 // ================================
-//    CALLBACK IMPLEMENTATIONS
+// CALLBACK IMPLEMENTATIONS
 // ================================
 void on_switch_on(homekit_characteristic_t* ch, homekit_value_t value, void* context) {
     bool is_on = value.bool_value;
@@ -170,15 +197,15 @@ void on_switch_on(homekit_characteristic_t* ch, homekit_value_t value, void* con
     Serial.println(is_on ? "ON" : "OFF");
 
     if (is_on) {
-        // Relay ON, Green LED ON, Red LED OFF
+        // Relay ON, Red LED ON
         digitalWrite(PIN_RELAY, HIGH);
         //digitalWrite(PIN_GREEN_LED, HIGH);
         digitalWrite(PIN_RED_LED, HIGH);
 
-        // time for relay
+        // Keep relay on for ~1 second
         delay(1100);
 
-        // Relay OFF, all LEDs OFF
+        // Relay OFF, Red LED OFF
         digitalWrite(PIN_RELAY, LOW);
         //digitalWrite(PIN_GREEN_LED, LOW);
         digitalWrite(PIN_RED_LED, LOW);
@@ -201,7 +228,7 @@ void identifyAccessory(homekit_characteristic_t* ch, homekit_value_t value, void
 }
 
 // ================================
-//      SETUP & LOOP
+// SETUP & LOOP
 // ================================
 void setup() {
     Serial.begin(115200);
@@ -230,7 +257,7 @@ void setup() {
 
     // ----- OTA Setup -----
     ArduinoOTA.setHostname("MyGarageDoor"); // Optional
-    ArduinoOTA.setPassword("your-ota-password");        // Optional
+    ArduinoOTA.setPassword("your-ota-password");         // Optional
     
     ArduinoOTA.onStart([]() {
       Serial.println("[OTA] Start updating...");
@@ -245,14 +272,13 @@ void setup() {
       Serial.printf("[OTA] Error[%u]: ", error);
     });
     
-    // Begin OTA
     ArduinoOTA.begin();
     Serial.println("[OTA] Ready for updates.");
     
-
     // Start HomeKit server
     arduino_homekit_setup(&config);
     Serial.println("[HomeKit] Server started.");
+    
     systemReady = true;
 }
 
@@ -260,33 +286,43 @@ void loop() {
     arduino_homekit_loop();
     ArduinoOTA.handle();
 
-    // Door sensor check
-    int sensorState = digitalRead(PIN_SENSOR);
-    if (sensorState == HIGH) {
-        Serial.println("Door is CLOSED");
-        digitalWrite(LED_BUILTIN, LOW);
-        delay(500);
-    } else {
-        Serial.println("Door is OPEN");
-        digitalWrite(LED_BUILTIN, HIGH);
-        delay(500);
-    }
+    //// Door sensor check
+    //int sensorState = digitalRead(PIN_SENSOR);
+    //if (sensorState == HIGH) {
+    //    Serial.println("Door is CLOSED");
+    //    digitalWrite(LED_BUILTIN, LOW);
+    //    delay(500);
+    //} else {
+    //    Serial.println("Door is OPEN");
+    //    digitalWrite(LED_BUILTIN, HIGH);
+    //    delay(500);
+    //}
 
-
-    
-    // Add any additional logic if needed
-
+    // Blink green LED every 2.5 seconds (if system ready)
     if (systemReady) {
-        // Blink green LED every 10 seconds
         if (millis() - lastBlink >= 2500) {
             lastBlink = millis();
             blinkState = !blinkState;
             digitalWrite(PIN_GREEN_LED, blinkState ? HIGH : LOW);
-            //digitalWrite(PIN_GREEN_LED, HIGH);
-            //delay(500);
-            //digitalWrite(PIN_GREEN_LED, LOW);
         }
     }
 
-    
+    // Check door sensor
+    int sensorState = digitalRead(PIN_SENSOR);
+    // HomeKit contact sensor uses:
+    // 0 = OPEN
+    // 1 = CLOSED
+    uint8_t newVal = sensorState == HIGH ? 1 : 0;
+    if (doorSensorState.value.int_value != newVal) {
+        doorSensorState.value.int_value = newVal;
+        homekit_characteristic_notify(&doorSensorState, doorSensorState.value);
+        
+        if (newVal == 1) {
+            Serial.println("Door is CLOSED (Contact Detected)");
+            digitalWrite(LED_BUILTIN, LOW);
+        } else {
+            Serial.println("Door is OPEN (Contact Not Detected)");
+            digitalWrite(LED_BUILTIN, HIGH);
+        }
+    }
 }
