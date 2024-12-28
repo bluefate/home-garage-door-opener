@@ -3,6 +3,10 @@
 #include <arduino_homekit_server.h>
 #include <homekit/homekit.h>
 #include <homekit/characteristics.h>
+#include <ESP8266mDNS.h>
+#include <WiFiUdp.h>
+#include <ArduinoOTA.h>
+
 
 // ----- Wi-Fi Info -----
 #define WIFI_SSID       "your-wifi-name"
@@ -221,6 +225,28 @@ void setup() {
     Serial.print("[WiFi] IP Address: ");
     Serial.println(WiFi.localIP());
 
+    // ----- OTA Setup -----
+    ArduinoOTA.setHostname("MyGarageDoor"); // Optional
+    ArduinoOTA.setPassword("your-ota-password");        // Optional
+    
+    ArduinoOTA.onStart([]() {
+      Serial.println("[OTA] Start updating...");
+    });
+    ArduinoOTA.onEnd([]() {
+      Serial.println("[OTA] Done!");
+    });
+    ArduinoOTA.onProgress([](unsigned int progress, unsigned int total) {
+      Serial.printf("[OTA] Progress: %u%%\r", (progress * 100) / total);
+    });
+    ArduinoOTA.onError([](ota_error_t error) {
+      Serial.printf("[OTA] Error[%u]: ", error);
+    });
+    
+    // Begin OTA
+    ArduinoOTA.begin();
+    Serial.println("[OTA] Ready for updates.");
+    
+
     // Start HomeKit server
     arduino_homekit_setup(&config);
     Serial.println("[HomeKit] Server started.");
@@ -229,6 +255,8 @@ void setup() {
 
 void loop() {
     arduino_homekit_loop();
+    ArduinoOTA.handle();
+
     // Add any additional logic if needed
 
     if (systemReady) {
