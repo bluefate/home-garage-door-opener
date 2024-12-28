@@ -171,15 +171,15 @@ void on_switch_on(homekit_characteristic_t* ch, homekit_value_t value, void* con
     if (is_on) {
         // Relay ON, Green LED ON, Red LED OFF
         digitalWrite(PIN_RELAY, HIGH);
-        digitalWrite(PIN_GREEN_LED, HIGH);
-        digitalWrite(PIN_RED_LED, LOW);
+        //digitalWrite(PIN_GREEN_LED, HIGH);
+        digitalWrite(PIN_RED_LED, HIGH);
 
         // time for relay
         delay(1100);
 
         // Relay OFF, all LEDs OFF
         digitalWrite(PIN_RELAY, LOW);
-        digitalWrite(PIN_GREEN_LED, LOW);
+        //digitalWrite(PIN_GREEN_LED, LOW);
         digitalWrite(PIN_RED_LED, LOW);
 
         // Reset switch to OFF
@@ -261,7 +261,7 @@ void loop() {
 
     if (systemReady) {
         // Blink green LED every 10 seconds
-        if (millis() - lastBlink >= 10000) {
+        if (millis() - lastBlink >= 5000) {
             lastBlink = millis();
             blinkState = !blinkState;
             digitalWrite(PIN_GREEN_LED, blinkState ? HIGH : LOW);
