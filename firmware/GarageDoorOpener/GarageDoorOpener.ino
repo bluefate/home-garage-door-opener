@@ -11,8 +11,8 @@
 #define WIFI_SSID       "your-wifi-name"
 #define WIFI_PASSWORD   "your-wifi-password"
 
-// HomeKit pairing code, e.g. 101-01-101
-char accessory_password[] = "101-01-101";
+// HomeKit pairing code, e.g. 202-02-202
+char accessory_password[] = "202-02-202";
 
 // System flags and timing
 bool systemReady = false;
@@ -20,10 +20,11 @@ bool blinkState = false;
 unsigned long lastBlink = 0;
 
 // ----- Pin Definitions -----
-#define PIN_GREEN_LED   D1
-#define PIN_RED_LED     D2
-#define PIN_SENSOR      D3   // Magnetic door sensor
-#define PIN_RELAY       D6
+#define PIN_BLUE_LED      LED_BUILTIN
+#define PIN_GREEN_LED     D1
+#define PIN_RED_LED       D2
+#define PIN_REED_SENSOR   D5   // Magnetic door sensor
+#define PIN_RELAY         D6
 
 // Forward declarations
 void on_switch_on(homekit_characteristic_t* ch, homekit_value_t value, void* context);
@@ -57,7 +58,7 @@ homekit_characteristic_t nameChar = {
     .description = (char*)"Name",
     .format = homekit_format_string,
     .permissions = (homekit_permissions_t)(homekit_permissions_paired_read),
-    .value = HOMEKIT_STRING((char*)"Garage Door")
+    .value = HOMEKIT_STRING((char*)"My Garage Door")
 };
 
 homekit_characteristic_t manufacturerChar = {
@@ -65,7 +66,7 @@ homekit_characteristic_t manufacturerChar = {
     .description = (char*)"Manufacturer",
     .format = homekit_format_string,
     .permissions = (homekit_permissions_t)(homekit_permissions_paired_read),
-    .value = HOMEKIT_STRING((char*)"DIY")
+    .value = HOMEKIT_STRING((char*)"Bluefate")
 };
 
 homekit_characteristic_t serialNumberChar = {
@@ -216,6 +217,7 @@ void on_switch_on(homekit_characteristic_t* ch, homekit_value_t value, void* con
     }
 }
 
+// ------------- Identify -------------
 void identifyAccessory(homekit_characteristic_t* ch, homekit_value_t value, void* context) {
     Serial.println("[HomeKit] Identify requested");
     // Blink RED LED 3 times
@@ -230,34 +232,43 @@ void identifyAccessory(homekit_characteristic_t* ch, homekit_value_t value, void
 // ================================
 // SETUP & LOOP
 // ================================
+
+// ------------- setup -------------
 void setup() {
     Serial.begin(115200);
     Serial.println("\n[Setup] Starting...");
 
-    pinMode(LED_BUILTIN, OUTPUT);
-    pinMode(PIN_GREEN_LED, OUTPUT);
-    pinMode(PIN_RED_LED,   OUTPUT);
-    pinMode(PIN_SENSOR,    INPUT);
-    pinMode(PIN_RELAY,     OUTPUT);
+    pinMode(PIN_BLUE_LED,       OUTPUT);
+    pinMode(PIN_GREEN_LED,      OUTPUT);
+    pinMode(PIN_RED_LED,        OUTPUT);
+    //pinMode(PIN_REED_SENSOR,  INPUT);
+    pinMode(PIN_REED_SENSOR,    INPUT_PULLUP); // enable the internal pull-up resistor instead of using 10kΩ
+    pinMode(PIN_RELAY,          OUTPUT);
 
     digitalWrite(PIN_GREEN_LED, HIGH);
-    digitalWrite(PIN_RED_LED,   LOW);
+    digitalWrite(PIN_RED_LED,   HIGH);
+    digitalWrite(PIN_BLUE_LED,  HIGH);
     digitalWrite(PIN_RELAY,     LOW);
 
     // Connect to Wi-Fi
     WiFi.begin(WIFI_SSID, WIFI_PASSWORD);
     Serial.print("[WiFi] Connecting...");
     while (WiFi.status() != WL_CONNECTED) {
-        delay(500);
+        delay(400);
         Serial.print(".");
+        digitalWrite(PIN_RED_LED, HIGH);
+        delay(200); 
+        digitalWrite(PIN_BLUE_LED, LOW);
+        
     }
     Serial.println("\n[WiFi] Connected!");
     Serial.print("[WiFi] IP Address: ");
     Serial.println(WiFi.localIP());
 
     // ----- OTA Setup -----
-    ArduinoOTA.setHostname("MyGarageDoor"); // Optional
-    ArduinoOTA.setPassword("your-ota-password");         // Optional
+    ArduinoOTA.setHostname("My Garage Door"); // Optional
+    //ArduinoOTA.setPassword("your-ota-password");         // Optional
+    ArduinoOTA.setPassword(accessory_password);
     
     ArduinoOTA.onStart([]() {
       Serial.println("[OTA] Start updating...");
@@ -278,51 +289,46 @@ void setup() {
     // Start HomeKit server
     arduino_homekit_setup(&config);
     Serial.println("[HomeKit] Server started.");
-    
+   
     systemReady = true;
+    digitalWrite(PIN_GREEN_LED, LOW);
+    digitalWrite(PIN_RED_LED,   LOW);
+    digitalWrite(PIN_BLUE_LED,  LOWGH);
 }
 
+// ------------- Loop -------------
 void loop() {
     arduino_homekit_loop();
     ArduinoOTA.handle();
 
-    //// Door sensor check
-    //int sensorState = digitalRead(PIN_SENSOR);
-    //if (sensorState == HIGH) {
-    //    Serial.println("Door is CLOSED");
-    //    digitalWrite(LED_BUILTIN, LOW);
-    //    delay(500);
-    //} else {
-    //    Serial.println("Door is OPEN");
-    //    digitalWrite(LED_BUILTIN, HIGH);
-    //    delay(500);
-    //}
-
     // Blink green LED every 2.5 seconds (if system ready)
     if (systemReady) {
-        if (millis() - lastBlink >= 2500) {
+        if (millis() - lastBlink >= 3000) {
             lastBlink = millis();
             blinkState = !blinkState;
-            digitalWrite(PIN_GREEN_LED, blinkState ? HIGH : LOW);
+            //digitalWrite(PIN_GREEN_LED, blinkState ? HIGH : LOW);
+            digitalWrite(PIN_BLUE_LED, LOW);
+            delay(100); 
+            digitalWrite(PIN_BLUE_LED, HIGH);
         }
     }
 
     // Check door sensor
-    int sensorState = digitalRead(PIN_SENSOR);
+    int sensorState = digitalRead(PIN_REED_SENSOR);
     // HomeKit contact sensor uses:
-    // 0 = OPEN
-    // 1 = CLOSED
+    // 1 = OPEN
+    // 0 = CLOSED
     uint8_t newVal = sensorState == HIGH ? 1 : 0;
     if (doorSensorState.value.int_value != newVal) {
         doorSensorState.value.int_value = newVal;
         homekit_characteristic_notify(&doorSensorState, doorSensorState.value);
         
-        if (newVal == 1) {
+        if (newVal == 0) {
             Serial.println("Door is CLOSED (Contact Detected)");
-            digitalWrite(LED_BUILTIN, LOW);
+            digitalWrite(PIN_GREEN_LED, LOW);
         } else {
             Serial.println("Door is OPEN (Contact Not Detected)");
-            digitalWrite(LED_BUILTIN, HIGH);
+            digitalWrite(PIN_GREEN_LED, HIGH);
         }
     }
 }
