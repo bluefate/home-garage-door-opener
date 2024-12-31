@@ -7,48 +7,105 @@
 #include <WiFiUdp.h>
 #include <ArduinoOTA.h>
 
-// ----- Wi-Fi Info -----
+// ------------- WIFI -------------
 #define WIFI_SSID       "your-wifi-name"
 #define WIFI_PASSWORD   "your-wifi-password"
 
+// ------------- HomeKit -------------
 // HomeKit pairing code, e.g. 202-02-202
 char accessory_password[] = "202-02-202";
 
-// System flags and timing
+// Apple says for garage doors:
+//   CurrentDoorState: 0=OPEN, 1=CLOSED, 2=OPENING, 3=CLOSING, 4=STOPPED
+//   TargetDoorState:  0=OPEN, 1=CLOSED ???
+//   ObstructionDetected: bool
+//   DoorSensorState: 0=OPEN, 1=CLOSED
+
+// ------------- Globals -------------
 bool systemReady = false;
 bool blinkState = false;
+int lastvalue = 0;
 unsigned long lastBlink = 0;
+unsigned long lastCheck = 0;
 
-// ----- Pin Definitions -----
+// We'll track if the door is moving due to a HomeKit command
+bool doorMoving = false;
+unsigned long doorMoveStart = 0;  // timestamp when door started opening/closing
+
+// ------------- Pins -------------
 #define PIN_BLUE_LED      LED_BUILTIN
 #define PIN_GREEN_LED     D1
 #define PIN_RED_LED       D2
 #define PIN_REED_SENSOR   D5   // Magnetic door sensor
 #define PIN_RELAY         D6
 
-// Forward declarations
-void on_switch_on(homekit_characteristic_t* ch, homekit_value_t value, void* context);
+// ----- Forward declarations -----
+//x//void on_switch_on(homekit_characteristic_t* ch, homekit_value_t value, void* context);
+void targetDoorStateCallback(homekit_characteristic_t* ch, homekit_value_t value, void* context);
 void identifyAccessory(homekit_characteristic_t* ch, homekit_value_t value, void* context);
 
 // ================================
-// SWITCH CHARACTERISTIC
+// DOOR CHARACTERISTICS
 // ================================
-homekit_characteristic_change_callback_t on_switch_callback = { 
-  .function = on_switch_on 
+//x//homekit_characteristic_change_callback_t on_switch_callback = { 
+//x//  .function = on_switch_on 
+//x//};
+
+homekit_characteristic_change_callback_t targetDoorStateChange = {
+  .function = targetDoorStateCallback
 };
 
-homekit_characteristic_t switch_on = {
-    .type = HOMEKIT_CHARACTERISTIC_ON,
-    .description = (char*)"GarageDoorSwitch",
-    .format = homekit_format_bool,
-    .permissions = (homekit_permissions_t)(
-        homekit_permissions_paired_read |
-        homekit_permissions_paired_write |
-        homekit_permissions_notify
-    ),
-    .value = HOMEKIT_BOOL(false),
-    .callback = &on_switch_callback
+//x//homekit_characteristic_t switch_on = {
+//x//    .type = HOMEKIT_CHARACTERISTIC_ON,
+//x//    .description = (char*)"GarageDoorSwitch",
+//x//    .format = homekit_format_bool,
+//x//    .permissions = (homekit_permissions_t)(
+//x//        homekit_permissions_paired_read |
+//x//        homekit_permissions_paired_write |
+//x//        homekit_permissions_notify
+//x//    ),
+//x//    .value = HOMEKIT_BOOL(false),
+//x//    .callback = &on_switch_callback
+//x//};
+
+
+homekit_characteristic_t currentDoorState = {
+  .type = HOMEKIT_CHARACTERISTIC_CURRENT_DOOR_STATE,
+  .description = (char*)"CurrentDoorState",
+  .format = homekit_format_uint8,
+  .permissions = (homekit_permissions_t)(
+      homekit_permissions_paired_read |
+      homekit_permissions_notify
+  ),
+  .value = HOMEKIT_UINT8(1)  // default to CLOSED
 };
+
+homekit_characteristic_t targetDoorState = {
+  .type = HOMEKIT_CHARACTERISTIC_TARGET_DOOR_STATE,
+  .description = (char*)"TargetDoorState",
+  .format = homekit_format_uint8,
+  .permissions = (homekit_permissions_t)(
+      homekit_permissions_paired_read |
+      homekit_permissions_paired_write |
+      homekit_permissions_notify
+  ),
+  .value = HOMEKIT_UINT8(1), // default to CLOSED
+  .callback = &targetDoorStateChange
+};
+
+homekit_characteristic_t obstructionDetected = {
+  .type = HOMEKIT_CHARACTERISTIC_OBSTRUCTION_DETECTED,
+  .description = (char*)"Obstruction",
+  .format = homekit_format_bool,
+  .permissions = (homekit_permissions_t)(
+      homekit_permissions_paired_read |
+      homekit_permissions_notify
+  ),
+  .value = HOMEKIT_BOOL(false)
+};
+
+
+
 
 // ================================
 // ACCESSORY INFO CHARACTERISTICS
@@ -153,11 +210,22 @@ homekit_service_t accessoryInfoService = {
     }
 };
 
-homekit_service_t switchService = {
-    .type = HOMEKIT_SERVICE_SWITCH,
+//x//homekit_service_t switchService = {
+//x//    .type = HOMEKIT_SERVICE_SWITCH,
+//x//    .primary = true,
+//x//    .characteristics = (homekit_characteristic_t*[]){
+//x//        &switch_on,
+//x//        NULL
+//x//    }
+//x//};
+
+homekit_service_t garageDoorService = {
+    .type = HOMEKIT_SERVICE_GARAGE_DOOR_OPENER,
     .primary = true,
     .characteristics = (homekit_characteristic_t*[]){
-        &switch_on,
+        &currentDoorState,
+        &targetDoorState,
+        &obstructionDetected,
         NULL
     }
 };
@@ -170,20 +238,31 @@ homekit_accessory_t accessory = {
     .category = homekit_accessory_category_switch,
     .services = (homekit_service_t*[]){
         &accessoryInfoService,
-        &switchService,
+        //x//&switchService,
+        &garageDoorService,
         &contactSensorService, // <-- Add the contact sensor service
         NULL
     }
 };
 
+// ------------- Helper: Read door sensor (HIGH=CLOSED, LOW=OPEN) -------------
+uint8_t readDoorSensor() {
+  int sensorState = digitalRead(PIN_REED_SENSOR);
+  // HomeKit contact sensor uses:
+  // DoorSensorState:  0=OPEN, 1=CLOSED
+  //return (sensorState == HIGH) ? 1 : 0;
+  return (sensorState == HIGH) ? 0 : 1;
+}
+
+
+// ================================
+// HOMEKIT SERVER CONFIG
+// ================================
 homekit_accessory_t* accessories[] = {
     &accessory,
     NULL
 };
 
-// ================================
-// HOMEKIT SERVER CONFIG
-// ================================
 homekit_server_config_t config = {
     .accessories = accessories,
     .password = accessory_password
@@ -192,30 +271,71 @@ homekit_server_config_t config = {
 // ================================
 // CALLBACK IMPLEMENTATIONS
 // ================================
-void on_switch_on(homekit_characteristic_t* ch, homekit_value_t value, void* context) {
-    bool is_on = value.bool_value;
-    Serial.print("[HomeKit] Switch set to: ");
-    Serial.println(is_on ? "ON" : "OFF");
+//x//void on_switch_on(homekit_characteristic_t* ch, homekit_value_t value, void* context) {
+//x//    bool is_on = value.bool_value;
+//x//    Serial.print("[HomeKit] Switch set to: ");
+//x//    Serial.println(is_on ? "ON" : "OFF");
+//x//
+//x//    if (is_on) {
+//x//        // Relay ON, Red LED ON
+//x//        digitalWrite(PIN_RELAY, HIGH);
+//x//        digitalWrite(PIN_RED_LED, HIGH);
+//x//
+//x//        // Keep relay on for ~1 second
+//x//        delay(1100);
+//x//
+//x//        // Relay OFF, Red LED OFF
+//x//        digitalWrite(PIN_RELAY, LOW);
+//x//        digitalWrite(PIN_RED_LED, LOW);
+//x//
+//x//        // Reset switch to OFF
+//x//        switch_on.value.bool_value = false;
+//x//        homekit_characteristic_notify(&switch_on, switch_on.value);
+//x//    }
+//x//}
 
-    if (is_on) {
-        // Relay ON, Red LED ON
-        digitalWrite(PIN_RELAY, HIGH);
-        //digitalWrite(PIN_GREEN_LED, HIGH);
-        digitalWrite(PIN_RED_LED, HIGH);
+// --------------------------------------------------
+// targetDoorStateCallback
+// Called when user taps "Open" or "Close" in HomeKit
+//  - 0 = Open
+//  - 1 = Close
+// --------------------------------------------------
+void targetDoorStateCallback(homekit_characteristic_t* ch, homekit_value_t value, void* context) {
+    // value.int_value: 0=OPEN, 1=CLOSED
+    uint8_t requestedState = value.int_value;
+    Serial.print("[HomeKit] TargetDoorState set to: ");
+    Serial.println(requestedState == 0 ? "OPEN" : "CLOSED");
 
-        // Keep relay on for ~1 second
-        delay(1100);
+    // (1) Relay ON only when user explicitly taps open/close
+    // Relay ON, Red LED ON
+    digitalWrite(PIN_RELAY, HIGH);
+    digitalWrite(PIN_RED_LED, HIGH);
+    delay(1100);
+    // Relay OFF, Red LED OFF
+    digitalWrite(PIN_RELAY, LOW);
+    digitalWrite(PIN_RED_LED, LOW);
 
-        // Relay OFF, Red LED OFF
-        digitalWrite(PIN_RELAY, LOW);
-        //digitalWrite(PIN_GREEN_LED, LOW);
-        digitalWrite(PIN_RED_LED, LOW);
+    // (2) Mark door as moving
+    doorMoving = true;
+    doorMoveStart = millis();
 
-        // Reset switch to OFF
-        switch_on.value.bool_value = false;
-        homekit_characteristic_notify(&switch_on, switch_on.value);
-    }
+    // If request is open(0), set currentDoorState to OPENING(2)
+    // If request is close(1), set currentDoorState to CLOSING(3)
+    currentDoorState.value.int_value = (requestedState == 0) ? 2 : 3;
+    homekit_characteristic_notify(&currentDoorState, currentDoorState.value);
+  
+    // Mark the door as "OPENING" or "CLOSING" for a short time
+    //if (requestedState == 0) {
+    //    currentDoorState.value.int_value = 2; // 2=OPENING
+    //} else {
+    //    currentDoorState.value.int_value = 3; // 3=CLOSING
+    //}
+    //homekit_characteristic_notify(&currentDoorState, currentDoorState.value);
 }
+
+
+
+
 
 // ------------- Identify -------------
 void identifyAccessory(homekit_characteristic_t* ch, homekit_value_t value, void* context) {
@@ -285,6 +405,21 @@ void setup() {
     
     ArduinoOTA.begin();
     Serial.println("[OTA] Ready for updates.");
+
+
+    // Initialize door states based on sensor
+    // If sensor=HIGH => door closed => TDS=1, CDS=1
+    // If sensor=LOW  => door open   => TDS=0, CDS=0
+    if (readDoorSensor() == 1) {
+      Serial.println("[Door] is CLOSED");
+      currentDoorState.value.int_value = 1; // closed
+      targetDoorState.value.int_value = 1;  // closed
+    } else {
+      Serial.println("[Door] is OPEN");
+      currentDoorState.value.int_value = 0; // open
+      targetDoorState.value.int_value = 0;  // open
+    }
+    
     
     // Start HomeKit server
     arduino_homekit_setup(&config);
@@ -293,7 +428,7 @@ void setup() {
     systemReady = true;
     digitalWrite(PIN_GREEN_LED, LOW);
     digitalWrite(PIN_RED_LED,   LOW);
-    digitalWrite(PIN_BLUE_LED,  LOWGH);
+    digitalWrite(PIN_BLUE_LED,  LOW);
 }
 
 // ------------- Loop -------------
@@ -313,22 +448,89 @@ void loop() {
         }
     }
 
-    // Check door sensor
-    int sensorState = digitalRead(PIN_REED_SENSOR);
-    // HomeKit contact sensor uses:
-    // 1 = OPEN
-    // 0 = CLOSED
-    uint8_t newVal = sensorState == HIGH ? 1 : 0;
-    if (doorSensorState.value.int_value != newVal) {
-        doorSensorState.value.int_value = newVal;
-        homekit_characteristic_notify(&doorSensorState, doorSensorState.value);
-        
-        if (newVal == 0) {
-            Serial.println("Door is CLOSED (Contact Detected)");
-            digitalWrite(PIN_GREEN_LED, LOW);
-        } else {
-            Serial.println("Door is OPEN (Contact Not Detected)");
-            digitalWrite(PIN_GREEN_LED, HIGH);
-        }
+    uint8_t sensorVal = readDoorSensor();
+
+    if (doorSensorState.value.int_value != sensorVal) {
+        doorSensorState.value.int_value = sensorVal;
+        Serial.println("============================================");
+        Serial.println("sensorVal: " + String(sensorVal)) ;
+        Serial.println("============================================");
+   //     homekit_characteristic_notify(&doorSensorState, doorSensorState.value);
+   //     
+   //     if (sensorVal == 1) {
+   //         Serial.println("[Door] is CLOSED (Contact Detected)");
+   //         digitalWrite(PIN_GREEN_LED, LOW);
+   //         currentDoorState.value.int_value = 1;
+   //         homekit_characteristic_notify(&currentDoorState, currentDoorState.value);
+   //    } else {
+   //         Serial.println("[Door] is OPEN (Contact Not Detected)");
+   //         digitalWrite(PIN_GREEN_LED, HIGH);
+   //         currentDoorState.value.int_value = 0;
+   //         homekit_characteristic_notify(&currentDoorState, currentDoorState.value);
+   //     }
     }
+
+    if (lastvalue != currentDoorState.value.int_value) {
+        lastvalue = currentDoorState.value.int_value;
+        Serial.println("============================================");
+        Serial.println("lastvalue: " + String(lastvalue)) ;
+        Serial.println("============================================");
+    }
+    
+
+    if (millis() - lastCheck > 2000) {
+      lastCheck = millis();
+
+
+      
+      // If door is "opening" (2) but sensor says closed -> keep waiting
+      // If sensor says open => set CDS=0
+      if (currentDoorState.value.int_value == 2) {
+          // opening
+          Serial.println("[Door] opening");
+          if (sensorVal == 0) {
+              // now open
+              currentDoorState.value.int_value = 0;
+              homekit_characteristic_notify(&currentDoorState, currentDoorState.value);
+              targetDoorState.value.int_value = 0;
+              homekit_characteristic_notify(&targetDoorState, targetDoorState.value);
+              Serial.println("[Door] Now OPEN");
+          }
+      }
+      // If door is "closing" (3) but sensor says open -> keep waiting
+      // If sensor says closed => set CDS=1
+      else if (currentDoorState.value.int_value == 3) {
+          // closing
+          Serial.println("[Door] closing");
+          if (sensorVal == 1) {
+              // now closed
+              currentDoorState.value.int_value = 1;
+              homekit_characteristic_notify(&currentDoorState, currentDoorState.value);
+              targetDoorState.value.int_value = 1;
+              homekit_characteristic_notify(&targetDoorState, targetDoorState.value);
+              Serial.println("[Door] Now CLOSED");
+          }
+      }
+      // If door is open(0) or closed(1), check if sensor changed
+      else if (0 == 1) {
+          // If CDS=1 (closed) but sensor says open => mismatch
+          // That might happen if door was manually moved
+          if ((currentDoorState.value.int_value == 1) && (sensorVal == 0)) {
+              currentDoorState.value.int_value = 0;
+              homekit_characteristic_notify(&currentDoorState, currentDoorState.value);
+              targetDoorState.value.int_value = 0;
+              homekit_characteristic_notify(&targetDoorState, targetDoorState.value);
+              Serial.println("[Door] Manually changed to OPEN");
+          }
+          // If CDS=0 (open) but sensor says closed => mismatch
+          else if ((currentDoorState.value.int_value == 0) && (sensorVal == 1)) {
+              currentDoorState.value.int_value = 1;
+              homekit_characteristic_notify(&currentDoorState, currentDoorState.value);
+              targetDoorState.value.int_value = 1;
+              homekit_characteristic_notify(&targetDoorState, targetDoorState.value);
+              Serial.println("[Door] Manually changed to CLOSED");
+          }
+      }
+
+  }
 }
