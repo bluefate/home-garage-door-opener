@@ -238,7 +238,7 @@ void loop() {
     }
   }
 
-  // handleControl();
+  handleSensor();
   handleRelay();
 
   handleOTA();

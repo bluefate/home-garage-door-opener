@@ -213,31 +213,30 @@ void handleGarageDoor() {
 
   arduino_homekit_loop();
 
-  static unsigned long lastSensorCheck = 0;
-  if (millis() - lastSensorCheck > 500) {  // Check sensor every 500ms
-    lastSensorCheck = millis();
+  // static unsigned long lastdoorSensorCheck = 0;
+  // if (millis() - lastdoorSensorCheck > 2000) {  // Check sensor every 500ms
+  //   lastdoorSensorCheck = millis();
 
-    bool isClosed = isDoorClosed();
-   Serial.println(String("[DOOR] Door Sensor is ") + (isClosed ? "Closed" : "Open"));
+  //   bool isClosed = isDoorClosed();
+  //   Serial.println(String("[DOOR] Door Sensor is ") + (isClosed ? "Closed" : "Open"));
 
 
 
-    if (currentDoorState.value.int_value == DOOR_OPEN && isClosed) {
-      // Door manually closed
-      currentDoorState.value = HOMEKIT_UINT8(DOOR_CLOSED);
-      homekit_characteristic_notify(&currentDoorState, currentDoorState.value);
-      targetDoorState.value = HOMEKIT_UINT8(DOOR_CLOSED);
-      homekit_characteristic_notify(&targetDoorState, targetDoorState.value);
-      Serial.println("[GarageDoor] Door manually closed.");
+    // if (currentDoorState.value.int_value == DOOR_OPEN && isClosed) {
+    //   // Door manually closed
+    //   currentDoorState.value = HOMEKIT_UINT8(DOOR_CLOSED);
+    //   homekit_characteristic_notify(&currentDoorState, currentDoorState.value);
+    //   targetDoorState.value = HOMEKIT_UINT8(DOOR_CLOSED);
+    //   homekit_characteristic_notify(&targetDoorState, targetDoorState.value);
+    //   Serial.println("[GarageDoor] Door manually closed.");
 
-    } else if (currentDoorState.value.int_value == DOOR_CLOSED && !isClosed) {
-      // Door manually opened
-      currentDoorState.value = HOMEKIT_UINT8(DOOR_OPEN);
-      homekit_characteristic_notify(&currentDoorState, currentDoorState.value);
-      targetDoorState.value = HOMEKIT_UINT8(DOOR_OPEN);
-      homekit_characteristic_notify(&targetDoorState, targetDoorState.value);
-      Serial.println("[GarageDoor] Door manually opened.");
-    }
-    
-  }
+    // } else if (currentDoorState.value.int_value == DOOR_CLOSED && !isClosed) {
+    //   // Door manually opened
+    //   currentDoorState.value = HOMEKIT_UINT8(DOOR_OPEN);
+    //   homekit_characteristic_notify(&currentDoorState, currentDoorState.value);
+    //   targetDoorState.value = HOMEKIT_UINT8(DOOR_OPEN);
+    //   homekit_characteristic_notify(&targetDoorState, targetDoorState.value);
+    //   Serial.println("[GarageDoor] Door manually opened.");
+    // }
+  // }
 }
