@@ -56,10 +56,10 @@ void targetDoorStateCallback(homekit_characteristic_t* ch, homekit_value_t value
   // Start a non-blocking timer for movement
   // Using delay() in targetDoorStateCallback blocks further HomeKit loops (arduino_homekit_loop()),
   // which could cause accessory unresponsiveness. Replace delays with non-blocking logic using millis().
-  unsigned long moveStartTime = millis();
-  while (millis() - moveStartTime < 2000) {
-    arduino_homekit_loop();  // Keep HomeKit responsive
-  }
+  // unsigned long moveStartTime = millis();
+  // while (millis() - moveStartTime < 2000) {
+  //   arduino_homekit_loop();  // Keep HomeKit responsive
+  // }
   // ----------------------------------
 
   // Update state after movement

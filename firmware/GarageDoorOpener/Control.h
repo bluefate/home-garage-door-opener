@@ -7,7 +7,7 @@ static unsigned long relayStartTime = 0;  // Tracks when relay was turned ON
 static bool relayActive = false;          // Tracks if relay is currently active
 
 // Global variables to track the sensor state
-static bool sensorState = false;  // Previous state of the door
+inline bool sensorState = false;  // Previous state of the door
 
 
 // ------------- Pins -------------
@@ -25,7 +25,7 @@ inline void setupControl() {
 
 
 // Helper to read the sensor (HIGH=closed, LOW=open)
-static inline bool isDoorClosed() {
+inline bool isDoorClosed() {
   // return (digitalRead(PIN_REED_SENSOR) == LOW);
   return sensorState;
 }
@@ -55,13 +55,9 @@ inline void handleRelay() {
   }
 }
 
-
-
-
-
 inline void handleSensor() {
   static unsigned long lastSensorCheck = 0;
-  const unsigned long sensorCheckInterval = 500;  // Check the sensor every 500ms
+  const unsigned long sensorCheckInterval = 5000;  // Check the sensor every 500ms
 
   if (millis() - lastSensorCheck >= sensorCheckInterval) {
     lastSensorCheck = millis();
@@ -74,8 +70,7 @@ inline void handleSensor() {
       sensorState = currentSensorState;  // Update the last known state
 
       // Log the state change
-      Serial.println(String("[SENSOR] Sensor is ") + (sensorState ? "Closed" : "Open"));
-      // Serial.println(String("[SENSOR] --------- ") + (isDoorClosed ? "Closed" : "Open"));
+      Serial.println(String("[SENSOR] --------- ") + (isDoorClosed() ? "Closed" : "Open"));
     }
   }
 }
