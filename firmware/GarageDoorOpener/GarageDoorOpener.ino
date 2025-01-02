@@ -172,7 +172,7 @@ void setup() {
 
   // Setup HomeKit for the garage door
   setupGarageDoor(pairing_Code);
-
+  //checkDoorState();
 
 
 
@@ -201,15 +201,22 @@ void loop() {
       flashLED(GREEN);
     } else if (command == "relay") {
       Serial.println("[TEST] Running Test on Relay");
-      switchRelayON();
+      pulseRelay();
+    } else if (command == "reset") {
+      Serial.println("[RESET] Factory Reset");
+      factoryReset();
+      delay(1000);  // Give time for reset
+      ESP.restart();
     }
   }
 
+  handleOTA();
+  
+  handleGarageDoor();
+  handleDoorState();
+
   handleSensor();
   handleRelay();
-
-  handleOTA();
-  handleGarageDoor();
 }
 
 
