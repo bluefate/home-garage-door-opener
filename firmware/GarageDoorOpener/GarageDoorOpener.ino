@@ -80,22 +80,7 @@ bool systemReady = false;
 //n//}
 //n//};
 
-// ================================
-// SERVICES DEFINITION
-// ================================
-//n//homekit_service_t accessoryInfoService = {
-//n//.type = HOMEKIT_SERVICE_ACCESSORY_INFORMATION,
-//n//.primary = false,
-//n//.characteristics = (homekit_characteristic_t*[]){
-//n//&nameChar,
-//n//&manufacturerChar,
-//n//&serialNumberChar,
-//n//&modelChar,
-//n//&firmwareChar,
-//n//&identifyChar,
-//n//NULL
-//n//}
-//n//};
+
 
 //x//homekit_service_t switchService = {
 //x//    .type = HOMEKIT_SERVICE_SWITCH,
@@ -106,32 +91,11 @@ bool systemReady = false;
 //x//    }
 //x//};
 
-//n//homekit_service_t garageDoorService = {
-//n//.type = HOMEKIT_SERVICE_GARAGE_DOOR_OPENER,
-//n//.primary = true,
-//n//.characteristics = (homekit_characteristic_t*[]){
-//n//&currentDoorState,
-//n//&targetDoorState,
-//n//&obstructionDetected,
-//n//NULL
-//n//}
-//n//};
 
 // ================================
 // ACCESSORY + ACCESSORY LIST
 // ================================
-//n//// .category = homekit_accessory_category_switch,
-//n//homekit_accessory_t accessory = {
-//n//.id = 1,
-//n//.category = homekit_accessory_category_garage,
-//n//.services = (homekit_service_t*[]){
-//n//&accessoryInfoService,
-//n//&garageDoorService,
-//n////x//&switchService,
-//n//&contactSensorService, // <-- Add the contact sensor service
-//n//NULL
-//n//}
-//n//};
+
 
 // Helper to read the sensor (HIGH=closed, LOW=open)
 //n//static inline bool isDoorClosed() {
@@ -235,6 +199,9 @@ void loop() {
       flashLED(BLUE);
       flashLED(RED);
       flashLED(GREEN);
+    } else if (command == "relay") {
+      Serial.println("[TEST] Running Test on Relay");
+      switchRelayON();
     }
   }
 

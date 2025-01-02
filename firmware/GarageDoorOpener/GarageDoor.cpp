@@ -14,7 +14,6 @@ enum DoorState {
 
 // Door obstruction detection (optional)
 // --------------------------------------------------
-// targetDoorStateCallback
 // Called when user taps "Open" or "Close" in HomeKit
 //  - 0 = Open
 //  - 1 = Close
@@ -170,14 +169,14 @@ homekit_characteristic_t obstructionDetected = {
 // ================================
 // ACCESSORY + ACCESSORY LIST
 // ================================
-// .category = homekit_accessory_category_switch,
 homekit_accessory_t accessory = {
   .id = 1,
+  // .category = homekit_accessory_category_switch,
   .category = homekit_accessory_category_garage,
   .services = (homekit_service_t*[]){
     &accessoryInfoService,
     &garageDoorService,
-    //x//&switchService,
+    //&switchService,
     //&contactSensorService, // <-- Add the contact sensor service
     NULL }
 };
