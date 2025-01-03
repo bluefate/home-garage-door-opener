@@ -2,15 +2,15 @@
 
 #include <Arduino.h>
 #include "LEDControl.h"
+#include "GarageDoor.h"
 
-
-
+inline unsigned long lastSensorCheck = 0;
 inline unsigned long relayStartTime = 0;  // Tracks when relay was turned ON
 inline bool relayActive = false;          // Tracks if relay is currently active
 
+
 // Global variables to track the sensor state
 inline bool sensorState = false;  // Previous state of the door
-
 
 // ------------- Pins -------------
 const int PIN_REED_SENSOR = D5;  // Magnetic door sensor
@@ -31,6 +31,8 @@ inline bool isDoorClosed() {
   // return (digitalRead(PIN_REED_SENSOR) == LOW);
   return sensorState;
 }
+
+
 
 // Function to switch the relay
 inline void pulseRelay() {
@@ -62,9 +64,10 @@ inline void handleRelay() {
   }
 }
 
+
 inline void handleSensor() {
-  static unsigned long lastSensorCheck = 0;
-  const unsigned long sensorCheckInterval = 5000;  // Check the sensor every 500ms
+
+  const unsigned long sensorCheckInterval = 2000;  // Check the sensor every 500ms
 
   if (millis() - lastSensorCheck >= sensorCheckInterval) {
     lastSensorCheck = millis();
