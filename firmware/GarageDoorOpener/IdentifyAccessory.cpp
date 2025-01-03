@@ -4,7 +4,7 @@
 void identifyAccessory(homekit_characteristic_t* ch, homekit_value_t value, void* context) {
     Serial.println("[HomeKit] Identify requested");
     // Blink RED LED 5 times
-    flashLED(RED, 5, 300);
+    flashLED(RED, 5, 250);
 }
 
 

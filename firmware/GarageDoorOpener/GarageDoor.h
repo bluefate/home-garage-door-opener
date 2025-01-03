@@ -12,13 +12,10 @@
 #include "IdentifyAccessory.h"
 
 void setupGarageDoor(char* pairingCode);
-void on_homekit_event(homekit_event_t event);
 void handleGarageDoor();
-void handleDoorState();
-//void checkDoorState();
 void factoryReset();
 
 // Characteristics
-extern homekit_characteristic_t currentDoorState;
-extern homekit_characteristic_t targetDoorState;
-extern homekit_characteristic_t obstructionDetected;
+extern homekit_characteristic_t switch_on;
+//extern homekit_characteristic_t doorSensorState;
+

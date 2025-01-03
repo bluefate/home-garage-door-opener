@@ -53,7 +53,6 @@ inline void digitalWriteForLED(const int pin, bool state) {
   const char* colorName = getLedColor(pin);
   const char* stateName = state ? "ON" : "OFF";
   Serial.println(String("[LED] ") + colorName + " LED is " + stateName);
-
 }
 
 
@@ -86,13 +85,14 @@ inline void toggleLED(LEDColor color) {
 }
 
 
-inline void flashLED(LEDColor color, int times = 5, int delayMs = 250) {
+inline void flashLED(LEDColor color, int times = 2, int delayMs = 250) {
   int pin = getLedPin(color);
 
   if ((times <= 0) || (times > 10)) {
-    times = 5;
+    times = 2;
   }
 
+  Serial.printf("[LED] Flashing %s: %u times.", getLedColor(pin), times);
   for (int i = 0; i < times; i++) {
     digitalWriteForLED(pin, HIGH);
     delay(delayMs);
