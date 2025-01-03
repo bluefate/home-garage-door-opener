@@ -24,7 +24,7 @@ homekit_characteristic_t nameChar = {
     .description = (char*)"Name",
     .format = homekit_format_string,
     .permissions = (homekit_permissions_t)(homekit_permissions_paired_read),
-    .value = HOMEKIT_STRING((char*)"My Garage Door")
+    .value = HOMEKIT_STRING((char*)"Garage Opener")
 };
 homekit_characteristic_t manufacturerChar = {
     .type = HOMEKIT_CHARACTERISTIC_MANUFACTURER,

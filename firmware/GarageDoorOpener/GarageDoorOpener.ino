@@ -50,7 +50,7 @@ void setup() {
   setupOTA(otaHostname, otaPassword);
 
   // Setup HomeKit for the garage door
-  //setupGarageDoor(pairing_Code);
+  setupGarageDoor(pairing_Code);
   //checkDoorState();
 
   systemReady = true;
@@ -86,7 +86,7 @@ void loop() {
 
   handleOTA();
 
-  //handleGarageDoor();
+  handleGarageDoor();
 
   handleSensor();
   handleRelay();
