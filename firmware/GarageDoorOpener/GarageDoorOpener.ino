@@ -35,6 +35,8 @@ bool systemReady = false;
 // ------------- setup -------------
 void setup() {
   Serial.begin(115200);
+  Serial.printf("CPU Frequency: %u MHz\n", ESP.getCpuFreqMHz());
+
   Serial.println("\n[Setup] Starting...");
 
   // Initialize LEDs

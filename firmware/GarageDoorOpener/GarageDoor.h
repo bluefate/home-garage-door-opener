@@ -16,6 +16,6 @@ void handleGarageDoor();
 void factoryReset();
 
 // Characteristics
-extern homekit_characteristic_t switch_on;
+//extern homekit_characteristic_t button_event;
 //extern homekit_characteristic_t doorSensorState;
 
