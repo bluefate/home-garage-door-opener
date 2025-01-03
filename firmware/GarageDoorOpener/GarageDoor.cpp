@@ -101,6 +101,8 @@ void onTargetDoorStateChange(homekit_characteristic_t* ch, homekit_value_t value
     homekit_characteristic_notify(&currentDoorState, currentDoorState.value);
     doorOperationStartTime = millis();
     doorIsMoving = true;
+  } else  {
+     Serial.println("xxxxxxxxxxxxxxxxxxxxxxx");
   }
 }
 
@@ -145,19 +147,19 @@ void handleDoorState() {
     }
     homekit_characteristic_notify(&currentDoorState, currentDoorState.value);
 
-  } else if (doorClosed && currentDoorState.value.int_value == DOOR_OPENING) {
-    // Manually closed during opening
-    doorIsMoving = false;
-    currentDoorState.value.int_value = DOOR_CLOSED;
-    Serial.println("Manual correction during opening: Garage Door is now Closed");
-    homekit_characteristic_notify(&currentDoorState, currentDoorState.value);
+  // } else if (doorClosed && currentDoorState.value.int_value == DOOR_OPENING) {
+  //   // Manually closed during opening
+  //   doorIsMoving = false;
+  //   currentDoorState.value.int_value = DOOR_CLOSED;
+  //   Serial.println("Manual correction during opening: Garage Door is now Closed");
+  //   homekit_characteristic_notify(&currentDoorState, currentDoorState.value);
 
-  } else if (!doorClosed && currentDoorState.value.int_value == DOOR_CLOSING) {
-    // Manually opened during closing
-    doorIsMoving = false;
-    currentDoorState.value.int_value = DOOR_OPEN;
-    Serial.println("Manual correction during closing: Garage Door is now Open");
-    homekit_characteristic_notify(&currentDoorState, currentDoorState.value);
+  // } else if (!doorClosed && currentDoorState.value.int_value == DOOR_CLOSING) {
+  //   // Manually opened during closing
+  //   doorIsMoving = false;
+  //   currentDoorState.value.int_value = DOOR_OPEN;
+  //   Serial.println("Manual correction during closing: Garage Door is now Open");
+  //   homekit_characteristic_notify(&currentDoorState, currentDoorState.value);
   }
 }
 
@@ -360,7 +362,7 @@ homekit_characteristic_t currentDoorState = {
   .description = (char*)"CurrentDoorState",
   .format = homekit_format_uint8,
   .permissions = (homekit_permissions_t)(homekit_permissions_paired_read | homekit_permissions_notify),
-  .value = HOMEKIT_UINT8(DOOR_CLOSED) //,
+  .value = HOMEKIT_UINT8(DOOR_CLOSED)  //,
   //.callback = &currentDoorStateChange
 };
 homekit_characteristic_t targetDoorState = {
