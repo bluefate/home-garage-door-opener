@@ -8,20 +8,38 @@ Open and close a garage door from your phone with an ESP8266 (NodeMCU) and a rel
 firmware/GarageDoorOpener/   the controller firmware (one sketch that evolves through history)
 experiments/                 small test sketches written along the way
 docs/notes/                  setup notes
+docs/wiring/                 Fritzing sketch and wiring diagrams
+docs/images/                 photos of the original build
 ```
 
 ## Hardware (`main`)
 
-- NodeMCU ESP8266 board
-- Relay module (3.3 V-triggerable input)
+- NodeMCU ESP8266 board (0.9 in between pin rows), on a half-size breadboard
+- 1-channel 5 V relay module (Songle SRD-05VDC-SL-C)
 - Two wires to the garage opener's wall-button terminals
 
-| From | To |
-|------|----|
-| NodeMCU `D7` (GPIO13) | Relay `IN` |
-| NodeMCU `VIN` (5 V from USB) | Relay `VCC` |
-| NodeMCU `GND` | Relay `GND` |
-| Relay `COM` and `NO` | The two wall-button terminals on the opener |
+![Breadboard wiring](docs/wiring/garage-door-http_breadboard.png)
+
+| Wire | From | To |
+|------|------|----|
+| Blue | NodeMCU `GND` | Relay `GND` |
+| Purple | NodeMCU `D7` (GPIO13) | Relay `IN` |
+| Black | NodeMCU `VIN` (5 V from USB) | Relay `VCC` |
+| Black | Relay `NO` | Opener wall-button terminal |
+| Green | Relay `COM` | Opener wall-button terminal |
+
+The relay header order and terminal labels differ between module makers, so go by the labels printed on your module.
+
+![Schematic](docs/wiring/garage-door-http_schematic.png)
+
+The Fritzing sketch is in [`docs/wiring/garage-door-http.fzz`](docs/wiring/garage-door-http.fzz) (made with Fritzing 0.9.5; the NodeMCU, relay module and opener parts are included in the file).
+
+The original build:
+
+<p>
+  <img src="docs/images/board-photo.jpg" alt="NodeMCU on the breadboard with the relay wires" width="380">
+  <img src="docs/images/relay-photo.jpg" alt="Relay module with the wires to the opener" width="480">
+</p>
 
 > **Safety:** the relay only bridges the low-voltage wall-button circuit, exactly like pressing the button. Never connect it to mains power. Keep the door in sight when you trigger it remotely.
 
