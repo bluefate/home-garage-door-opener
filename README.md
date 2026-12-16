@@ -1,68 +1,56 @@
-# Home Garage Door
+# Home Garage Door: HomeKit branch
 
-Open and close a garage door from your phone with an ESP8266 (NodeMCU) and a relay wired across the opener's wall-button terminals.
+Control a garage door from the Apple Home app with an ESP8266 (NodeMCU), a relay and a magnetic door sensor.
 
-## Repository layout
+> **Status: unfinished.** This branch holds the HomeKit rewrite exactly as it was left. It sets up a HomeKit garage door opener accessory and drives the relay, door sensor and LEDs, but the door-state handling was still being debugged and the code was never finished. For the version that ran the garage, see the HTTP API controller on `main`.
+
+## Firmware layout
 
 ```
-firmware/GarageDoorOpener/   the controller firmware (one sketch that evolves through history)
-experiments/                 small test sketches written along the way
-docs/notes/                  setup notes
+firmware/GarageDoorOpener/
+  GarageDoorOpener.ino   settings (Wi-Fi, OTA, pairing code), setup and main loop, serial test commands
+  GarageDoor.cpp/.h      HomeKit accessory: garage door opener service and door-state logic
+  Control.h              relay pulse and reed-sensor polling
+  LEDControl.h           blue / green / red status LEDs
+  WiFiFunctions.h        Wi-Fi connection
+  OTAUpdate.h            over-the-air updates (ArduinoOTA)
+  IdentifyAccessory.*    accessory information and the HomeKit "Identify" blink
 ```
 
-## Hardware (`main`)
+## Hardware
 
-- NodeMCU ESP8266 board
-- Relay module (3.3 V-triggerable input)
-- Two wires to the garage opener's wall-button terminals
+| Part | NodeMCU pin |
+|------|-------------|
+| Relay module `IN` (bridges the opener's wall-button terminals) | `D6` |
+| Magnetic reed switch (door sensor), other leg to `GND` | `D5` (internal pull-up, no resistor needed) |
+| Green LED (with resistor to `GND`) | `D1` |
+| Red LED (with resistor to `GND`), lights while the relay is active | `D2` |
+| Blue status LED | built-in LED |
+| Relay `VCC` / `GND` | `VIN` (5 V) / `GND` |
 
-| From | To |
-|------|----|
-| NodeMCU `D7` (GPIO13) | Relay `IN` |
-| NodeMCU `VIN` (5 V from USB) | Relay `VCC` |
-| NodeMCU `GND` | Relay `GND` |
-| Relay `COM` and `NO` | The two wall-button terminals on the opener |
-
-> **Safety:** the relay only bridges the low-voltage wall-button circuit, exactly like pressing the button. Never connect it to mains power. Keep the door in sight when you trigger it remotely.
+> **Safety:** the relay only bridges the low-voltage wall-button circuit. Never connect it to mains power.
 
 ## Building
 
-1. Install the [Arduino IDE](https://www.arduino.cc/en/software).
-2. In **File → Preferences → Additional Boards Manager URLs** add
-   `http://arduino.esp8266.com/stable/package_esp8266com_index.json`,
-   then install **esp8266** from the Boards Manager and select your NodeMCU board.
-3. Copy `firmware/GarageDoorOpener/secrets.example.h` to `secrets.h` in the same folder and fill in your Wi-Fi details. `secrets.h` is ignored by git.
-4. Open `firmware/GarageDoorOpener/GarageDoorOpener.ino` and upload it.
+1. Install the [Arduino IDE](https://www.arduino.cc/en/software) and the **esp8266** board package (Boards Manager URL `http://arduino.esp8266.com/stable/package_esp8266com_index.json`).
+2. Install the [Arduino-HomeKit-ESP8266](https://github.com/Mixiaoxiao/Arduino-HomeKit-ESP8266) library by Mixiaoxiao.
+3. Edit the settings at the top of `firmware/GarageDoorOpener/GarageDoorOpener.ino`:
+   ```cpp
+   const char* WIFI_SSID = "your-wifi-name";
+   const char* WIFI_PASSWORD = "your-wifi-password";
+   const char* otaHostname = "My Garage Door";
+   const char* otaPassword = "303-03-303";   // change this
+   char pairing_Code[] = "303-03-303";       // HomeKit setup code, format XXX-XX-XXX: change this
+   ```
+4. Upload, then in the Home app choose **Add Accessory → More options** and enter the pairing code.
 
-The serial monitor (115200 baud) prints the board's IP address once it joins Wi-Fi. The board announces itself as `Garage3` and on mDNS as `esp8266.local`.
+## Serial commands (115200 baud)
 
-## HTTP API (`main`)
-
-The controller listens on port **8043**.
-
-| Request | What it does | Response |
-|---------|--------------|----------|
-| `GET /light/on` | Presses the button: relay on for 2 seconds, then off | `{"lightOn":true}` |
-| `GET /light/off` | Releases the relay | `{"lightOn":false}` |
-| `GET /light/status` | Reports the relay state | `{"lightOn":true}` or `{"lightOn":false}` |
-| `GET /light/reset` | Restarts the board | |
-
-("light" is left over from the first prototype, which switched an LED.)
-
-Any HTTP client on the same network works:
-
-```bash
-curl http://<board-ip>:8043/light/on
-```
-
-- **Postman** (or any REST client): send a `GET` to the URL above.
-- **iPhone:** an HTTP request app, or a Shortcuts shortcut with the **Get Contents of URL** action pointed at `http://<board-ip>:8043/light/on`. You can then add it to the Home Screen or trigger it with Siri.
-
-There is no authentication, so keep the controller on a trusted network and don't expose port 8043 to the internet.
-
-## HomeKit version
-
-Check out the `homekit` branch; its README covers the HomeKit setup. That work was never finished.
+| Command | Action |
+|---------|--------|
+| `test` | Flash the blue, red and green LEDs |
+| `relay` | Pulse the relay once |
+| `reset` | Clear the HomeKit pairing and restart |
 
 ## License
 
