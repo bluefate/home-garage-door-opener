@@ -1,190 +1,139 @@
+// Garage door opener: a NodeMCU (ESP8266) with a relay wired across the
+// opener's wall-button terminals. A small HTTP API on the local network
+// "presses" that button, so any phone or computer app that can send an
+// HTTP request can open or close the door.
+//
+// API (port 8043):
+//   GET /light/on      press the button: close the relay contact for 2 s
+//   GET /light/off     release the button (open the relay contact)
+//   GET /light/status  report whether the relay contact is closed
+//   GET /light/reset   restart the board
+//
+// The "light" names and the "lightOn" JSON field are kept as they were so
+// existing phone shortcuts keep working; "lightOn" means "relay contact closed".
+
 #include <ESP8266WiFi.h>
-#include "secrets.h"  // copy secrets.example.h to secrets.h and fill it in
-#include <WiFiClient.h>
 #include <ESP8266WebServer.h>
 #include <ESP8266mDNS.h>
 
-//#define doorControlPin 13
+#include "secrets.h"  // copy secrets.example.h to secrets.h and fill it in
 
-// Digital output connected to a relay that activates the door
-const uint8_t doorControlPin = 13; // GPIO2 of ESP8266
-//int ledPin = 2; // GPIO2 of ESP8266
-boolean lightOn = false;
+// ---------- Settings ----------
+const char *HOSTNAME = "garage-door";      // also reachable as http://garage-door.local:8043
+const uint16_t HTTP_PORT = 8043;
+const uint8_t RELAY_PIN = 13;              // D7 (GPIO13) on a NodeMCU
+const unsigned long PRESS_MS = 2000;       // how long the "button" is held
+const unsigned long WIFI_RETRY_MS = 2000;  // wait between connection checks
+const int WIFI_MAX_RETRIES = 15;           // restart after about 30 s without Wi-Fi
 
-const char ssid[] = WIFI_SSID;
-const char password[] = WIFI_PASSWORD;
-//const char ssid[] = "your-other-wifi-name";
-//const char password[] = "your-other-wifi-password";
-ESP8266WebServer server(8043);
+ESP8266WebServer server(HTTP_PORT);
+bool relayClosed = false;
 
-void updateRelayPin() {
-  int pinDoorValue = lightOn ? 1 : 0;
-  digitalWrite(doorControlPin, pinDoorValue);
-  int pinLedValue = lightOn ? HIGH : LOW;
-  digitalWrite(LED_BUILTIN, pinLedValue);
+// ---------- Relay ----------
+void setRelay(bool closed) {
+  relayClosed = closed;
+  digitalWrite(RELAY_PIN, closed ? HIGH : LOW);
+  digitalWrite(LED_BUILTIN, closed ? LOW : HIGH);  // built-in LED is active-low: on while pressed
 }
 
-
-
-
-
-
-
-void configureLightOn(boolean turnOn) {
-  lightOn = turnOn;
-  updateRelayPin();
+String statusJson() {
+  return String("{\"lightOn\":") + (relayClosed ? "true" : "false") + "}";
 }
 
-void handleLightOn() {
-  Serial.println("Light On");
-  configureLightOn(true);
-  server.send(200, "application/json", "{\"lightOn\":true}");
-  delay(2000);
-  Serial.println("Light Off");
-  configureLightOn(false);
+// ---------- HTTP handlers ----------
+void handlePress() {
+  Serial.println("Button pressed");
+  setRelay(true);
+  server.send(200, "application/json", statusJson());
+  delay(PRESS_MS);
+  setRelay(false);
+  Serial.println("Button released");
 }
 
-void handleLightOff() {
-  Serial.println("Light Off");
-  configureLightOn(false);
-  server.send(200, "application/json", "{\"lightOn\":false}");
-  delay(5000);
+void handleRelease() {
+  Serial.println("Button released");
+  setRelay(false);
+  server.send(200, "application/json", statusJson());
 }
 
-void handleReset() {
-  Serial.println("Resseting ESP");
-  server.send(200, "application/json", "{\"lightOn\":Reset}");
+void handleStatus() {
+  String body = statusJson();
+  Serial.println("Status: " + body);
+  server.send(200, "application/json", body);
+}
+
+void handleRestart() {
+  Serial.println("Restarting");
+  server.send(200, "application/json", "{\"restarting\":true}");
+  delay(100);  // let the reply go out before restarting
   ESP.restart();
 }
 
-void handleLightStatus() {
-  Serial.print("Status: ");
-  String resp = String(String("{\"lightOn\":") + String(lightOn ? "true" : "false") + String("}"));
-  Serial.println(resp);
-  server.send(200, "application/json", resp);
-}
-
 void handleNotFound() {
-  String message = "Command Not Found\n\n";
-  message += "URI: ";
-  message += server.uri();
+  String message = "Not found\n\nURI: " + server.uri();
   message += "\nMethod: ";
   message += (server.method() == HTTP_GET) ? "GET" : "POST";
-  message += "\nArguments: ";
-  message += server.args();
   message += "\n";
-  for (uint8_t i = 0; i < server.args(); i++) {
-    message += " " + server.argName(i) + ": " + server.arg(i) + "\n";
-  }
   server.send(404, "text/plain", message);
 }
 
-
-
-
-
-
-
-void setup() {
-  pinMode(doorControlPin, OUTPUT);
-  digitalWrite(doorControlPin, LOW);
-
-  pinMode(LED_BUILTIN, OUTPUT); ////////////////////
-
-  Serial.begin(115200);
-  delay(10);
-
-  // Connect to WiFi network
-  Serial.println();
-  Serial.println();
+// ---------- Wi-Fi ----------
+void connectWiFi() {
   Serial.print("Connecting to ");
-  Serial.println(ssid);
+  Serial.println(WIFI_SSID);
 
-  // check for the presence of the shield:
-  if (WiFi.status() == WL_NO_SHIELD) {
-    Serial.println("WiFi shield not present");
-    while (true);  // don't continue
-  }
-
-  //////////////////////////////////////////////////
-  WiFi.hostname("Garage3");
-  Serial.println("Name: Garage3");
-
-  //WiFi.softAP(AP_SSID, AP_PASSWORD);
-  WiFi.begin(ssid, password);
   WiFi.mode(WIFI_STA);
+  WiFi.hostname(HOSTNAME);
+  WiFi.begin(WIFI_SSID, WIFI_PASSWORD);
 
-  int errorCounter = 1;
+  int retries = 0;
   while (WiFi.status() != WL_CONNECTED) {
-    delay(2000);
+    delay(WIFI_RETRY_MS);
     Serial.print(".");
-    errorCounter ++;
-    if (errorCounter > 15)
-      handleReset();
+    if (++retries > WIFI_MAX_RETRIES) {
+      Serial.println("\nNo Wi-Fi, restarting");
+      ESP.restart();
+    }
   }
 
-  Serial.println("");
-  Serial.println("WiFi connected");
-  //////////////////////////////////////////////////
-
-
-  Serial.print("IP address: ");
+  Serial.println();
+  Serial.print("Connected, IP address: ");
   Serial.println(WiFi.localIP());
-  //Serial.println(WiFi.macAddress());
-
-
-  // Start the server
-  server.begin();
-  Serial.println("Server started");
-
-  if (MDNS.begin("esp8266")) {
-    Serial.println("MDNS responder started");
-  }
-
-  // print the received signal strength:
-  long rssi = WiFi.RSSI();
-  Serial.print("signal strength (RSSI):");
-  Serial.println(rssi);
-
-
-  server.on("/light/reset", handleReset);
-  server.on("/light/status", handleLightStatus);
-  server.on("/light/on", handleLightOn);
-  server.on("/light/off", handleLightOff);
-  server.onNotFound(handleNotFound);
-  server.begin();
-  Serial.println("HTTP server started");
+  Serial.print("Signal strength (RSSI): ");
+  Serial.println(WiFi.RSSI());
 }
 
+// ---------- Setup and loop ----------
+void setup() {
+  pinMode(RELAY_PIN, OUTPUT);
+  pinMode(LED_BUILTIN, OUTPUT);
+  setRelay(false);
 
+  Serial.begin(115200);
+  Serial.println();
 
+  connectWiFi();
 
+  if (MDNS.begin(HOSTNAME)) {
+    MDNS.addService("http", "tcp", HTTP_PORT);
+    Serial.println("mDNS started: http://" + String(HOSTNAME) + ".local:" + String(HTTP_PORT));
+  }
+
+  server.on("/light/on", handlePress);
+  server.on("/light/off", handleRelease);
+  server.on("/light/status", handleStatus);
+  server.on("/light/reset", handleRestart);
+  server.onNotFound(handleNotFound);
+  server.begin();
+  Serial.println("HTTP server started on port " + String(HTTP_PORT));
+}
 
 void loop() {
-  server.handleClient();
-  if (WiFi.status() != WL_CONNECTED)
-  {
-    Serial.println("Signal Lost");
-    delay(5000);
-    //////////////////////////////////////////////////
-    WiFi.hostname("Garage3");
-    Serial.println("Name: Garage3");
-
-    //WiFi.softAP(AP_SSID, AP_PASSWORD);
-    WiFi.begin(ssid, password);
-    WiFi.mode(WIFI_STA);
-
-    int errorCounter = 1;
-    while (WiFi.status() != WL_CONNECTED) {
-      delay(2000);
-      Serial.print(".");
-      errorCounter ++;
-      if (errorCounter > 15)
-        handleReset();
-    }
-
-    Serial.println("");
-    Serial.println("WiFi connected");
-    //////////////////////////////////////////////////
+  if (WiFi.status() != WL_CONNECTED) {
+    Serial.println("Wi-Fi lost");
+    setRelay(false);
+    connectWiFi();
   }
+  server.handleClient();
+  MDNS.update();
 }
