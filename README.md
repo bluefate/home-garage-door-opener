@@ -43,7 +43,7 @@ The original build:
   <img src="docs/images/relay-photo.jpg" alt="Relay module with the wires to the opener" width="440">
 </p>
 
-> **Safety:** the relay only bridges the low-voltage wall-button circuit, just like pressing the button. Never connect it to mains power. Only trigger the door when you can see it, or know that nothing and nobody is in its way.
+> **Safety:** the relay only bridges the low-voltage wall-button circuit, just like pressing the button. Never connect it to mains power.
 
 ## Set up and run
 
@@ -59,7 +59,7 @@ The original build:
 
 The board is also reachable as `http://garage-door.local:8043`. It's a good idea to give it a fixed IP address (a DHCP reservation) in your router, so your phone shortcut never needs changing.
 
-Test it from a computer on the same network, with the door in sight:
+Test it from a computer on the same network:
 
 ```bash
 curl http://<board-ip>:8043/light/status   # {"lightOn":false}, nothing moves
