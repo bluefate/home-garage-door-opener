@@ -1,4 +1,4 @@
-# Home Garage Door: HomeKit
+# Home Garage Door Opener: HomeKit
 
 Open and close your garage door from the Apple **Home** app, and see whether it's open, closed or moving.
 
