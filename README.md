@@ -7,7 +7,7 @@ A NodeMCU (ESP8266) board and a relay act as a second **wall button** for your g
 - **Tap to open or close.** The relay closes the contact across the opener's wall-button terminals for about a second, exactly like pressing the button.
 - **Live status.** The Home app shows **Closed**, **Opening**, **Open** or **Closing** from the sensors, also when the door is moved with the wall button or a remote. It works with Siri, automations and the Home app away from home (through a home hub such as an Apple TV or HomePod).
 
-> **Status: untested on hardware.** This firmware finishes the earlier HomeKit work. Test it on the bench (see [Test it](#test-it)) before connecting it to the opener. For the simpler HTTP API version, see the `main` branch.
+> **Status: untested.** This version has not been tried on hardware yet; I will test it as time permits. Until then, try it on the bench first (see [Test it](#test-it)) before connecting it to the opener. For the simpler HTTP API version, see the `main` branch.
 
 ```
  Home app  ──Wi-Fi (HomeKit)──>  NodeMCU  ──D6──>  Relay  ──>  Opener wall-button terminals
