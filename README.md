@@ -63,11 +63,12 @@ A problem also shows in the Home app as an obstruction. It clears when a sensor 
 | Orange | NodeMCU `D7` (GPIO13) | Door open sensor (top) |
 | Green | NodeMCU `D1` (GPIO5) | Green LED long leg |
 | Red | NodeMCU `D2` (GPIO4) | Red LED long leg |
-| Black | NodeMCU `GND` | Other lead of both sensors |
-| Black | NodeMCU `GND` (power-pin side) | Breadboard `GND` rail |
-| Black (×2) | Lower end of each 220 Ω resistor | Breadboard `GND` rail |
+| Black | NodeMCU `GND` (next to `D5`) | Top `GND` rail |
+| Black (×2) | Other lead of both sensors | Top `GND` rail |
+| Black | NodeMCU `GND` (power-pin side) | Bottom `GND` rail |
+| Black (×2) | Lower end of each 220 Ω resistor | Bottom `GND` rail |
 
-- **LEDs on the breadboard:** both LEDs plug in just past the NodeMCU's `D0` end, in the same half as the `D` pins. Each LED's short leg shares a column with a 220 Ω resistor, which stands across the centre gap into the other half. From there a short black jumper goes to the `GND` rail.
+- **LEDs on the breadboard:** both LEDs plug in just past the NodeMCU's `D0` end, in the same half as the `D` pins. Each LED's short leg shares a column with a 220 Ω resistor, which stands across the centre gap into the other half. From there a short black jumper goes to the bottom `GND` rail.
 
 - Connect the relay's `NO` and `COM` to the **same two terminals your wall button uses**, alongside the wall button's own wires, so the wall button keeps working. Go by the labels printed on your relay module.
 - The reed switches need no resistors: the board's internal pull-ups are used. Either lead can go to `GND`.
