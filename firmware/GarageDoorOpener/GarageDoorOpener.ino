@@ -11,12 +11,20 @@
 //
 // The "light" names and the "lightOn" JSON field are kept as they were so
 // existing phone shortcuts keep working; "lightOn" means "relay contact closed".
+//
+// New firmware can also be uploaded over Wi-Fi (OTA) from the Arduino IDE,
+// protected by OTA_PASSWORD from secrets.h.
 
 #include <ESP8266WiFi.h>
 #include <ESP8266WebServer.h>
 #include <ESP8266mDNS.h>
 
 #include "secrets.h"  // copy secrets.example.h to secrets.h and fill it in
+#include "OTAUpdate.h"
+
+#ifndef OTA_PASSWORD
+#error "Add OTA_PASSWORD to secrets.h (see secrets.example.h)"
+#endif
 
 // ---------- Settings ----------
 const char *HOSTNAME = "garage-door";      // also reachable as http://garage-door.local:8043
@@ -114,10 +122,10 @@ void setup() {
 
   connectWiFi();
 
-  if (MDNS.begin(HOSTNAME)) {
-    MDNS.addService("http", "tcp", HTTP_PORT);
-    Serial.println("mDNS started: http://" + String(HOSTNAME) + ".local:" + String(HTTP_PORT));
-  }
+  // OTA also starts mDNS, so the board is reachable as garage-door.local
+  otaSetup(HOSTNAME, OTA_PASSWORD);
+  MDNS.addService("http", "tcp", HTTP_PORT);
+  Serial.println("mDNS started: http://" + String(HOSTNAME) + ".local:" + String(HTTP_PORT));
 
   server.on("/light/on", handlePress);
   server.on("/light/off", handleRelease);
@@ -134,6 +142,7 @@ void loop() {
     setRelay(false);
     connectWiFi();
   }
+  otaLoop();
   server.handleClient();
   MDNS.update();
 }
