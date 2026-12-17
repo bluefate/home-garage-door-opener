@@ -53,7 +53,7 @@ The original build:
    Then install **esp8266** in **Tools → Board → Boards Manager**.
 3. If your computer doesn't see the board when you plug it in, install the
    [CP210x USB-to-UART driver](https://www.silabs.com/developers/usb-to-uart-bridge-vcp-drivers).
-4. Copy `firmware/GarageDoorOpener/secrets.example.h` to `secrets.h` in the same folder and enter your Wi-Fi name and password (the ESP8266 only uses 2.4 GHz Wi-Fi). `secrets.h` is ignored by git.
+4. Copy `firmware/GarageDoorOpener/secrets.example.h` to `secrets.h` in the same folder and enter your Wi-Fi name and password (the ESP8266 only uses 2.4 GHz Wi-Fi), and pick an OTA password. `secrets.h` is ignored by git.
 5. Open `firmware/GarageDoorOpener/GarageDoorOpener.ino`, select the board **NodeMCU 1.0 (ESP-12E Module)** and its port, and click **Upload**.
 6. Open the Serial Monitor at **115200 baud**. Once the board joins Wi-Fi it prints its IP address.
 
@@ -65,6 +65,16 @@ Test it from a computer on the same network:
 curl http://<board-ip>:8043/light/status   # {"lightOn":false}, nothing moves
 curl http://<board-ip>:8043/light/on       # presses the button: the door moves
 ```
+
+### Update over Wi-Fi (OTA)
+
+After the first upload over USB, later updates can go over Wi-Fi, so the board can stay mounted by the opener:
+
+1. Keep your computer on the same network as the board.
+2. In the Arduino IDE open **Tools → Port** and pick the network port **garage-door at &lt;board-ip&gt;** (it can take a minute to appear).
+3. Click **Upload** and enter the `OTA_PASSWORD` from `secrets.h` when asked.
+
+The board restarts with the new firmware when the upload finishes. If the network port doesn't show up, upload over USB once more.
 
 ## Use it from your phone
 
@@ -98,13 +108,13 @@ This version keeps security deliberately simple. It assumes it runs on **your ow
 - There is no password, API key or login. Anyone who can reach the board on your network can press the button.
 - Requests use plain HTTP, not HTTPS.
 - Do **not** forward port 8043 on your router or otherwise expose the board to the internet. For remote use, connect your phone to your home network over a VPN.
+- Firmware updates over Wi-Fi need the `OTA_PASSWORD` from `secrets.h`. Pick your own; don't keep the example value.
 
 ## Ideas for add-ons
 
 - An API key or token required on every request
 - HTTPS, or a reverse proxy in front of the board that adds authentication
 - A magnetic reed switch on the door, so `/status` reports whether the door is really open or closed
-- Over-the-air (OTA) firmware updates
 - A Wi-Fi setup portal, so the Wi-Fi name and password don't have to be compiled in
 - Apple HomeKit support (started on the `homekit` branch, not finished)
 
