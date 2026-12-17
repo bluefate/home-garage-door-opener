@@ -1,4 +1,4 @@
-# Home Garage Door
+# Home Garage Door Opener
 
 Open and close your garage door from your phone.
 
